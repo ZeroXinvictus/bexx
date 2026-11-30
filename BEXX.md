@@ -16,6 +16,7 @@ reliability engines that Baileys core does not ship:
 | **Rich / GenAI** | `sock.rich` | friendly builders + presets for rich response cards (text, image, code, table, buttons, pills, products, reels…) |
 | **Report Flow** | `sock.reportFlow(jid, opts)` | native spam-flow report IQ (overflow_menu_report, block, etc.) |
 | **Audio Sticker** | `sock.audioSticker` | combine a WebP sticker + audio into a WA "sound sticker" (nested `stickerMessage.audioMessage`, renders natively) |
+| **View-Once** | `sock.viewOnce` | capture + read "view-once" media (image/video/audio/sticker/doc) and text; resends as normal message |
 | VoIP | `makeBexxVoIP(sock)` | WebRTC relay calls (relay-transport) |
 
 All engines are **additive**: `sock.sendMessage(...)` and every native Baileys
@@ -218,6 +219,41 @@ const res = await sock.audioSticker.send(jid, {
 Audio is transcoded to Ogg/Opus via `ffmpeg` when present (already-Opus
 sources pass through untouched). Dimensions are read straight from the WebP
 (RIFF/VP8/VP8L/VP8X) — no `sharp` required.
+
+## View-Once (`sock.viewOnce`)
+
+Read WhatsApp "view-once" (sekali lihat) media — image / video / audio /
+sticker / document / text — that the sender would normally prevent from
+being re-shown. The engine snapshots the raw proto at decode time (before
+Baileys strips the decryption keys) and stores it in a bounded LRU, then
+re-sends the content as a normal message.
+
+```js
+// In your messages.upsert handler:
+sock.ev.on("messages.upsert", async ({ messages }) => {
+ for (const m of messages) {
+   // user replies to a view-once message with /rvo (or your bot's trigger)
+   const replied = m.quoted || m.message?.quoted;
+   if (replied && isViewOnceTrigger(m)) {
+     const r = await sock.viewOnce.read(m);
+     if (r.ok) {
+       // r.mode: "media" | "text" | "relay" | "thumbnail-fallback"
+       // r.result: the sendMessage ack (has .key.id)
+     } else {
+       await sock.sendMessage(m.chat, { text: `rvo: ${r.error} — ${r.hint}` });
+     }
+   }
+ }
+});
+```
+
+Options: `sock.viewOnce.read(msg, { mode: "auto" | "media" | "text" })`.
+`"auto"` (default) tries keyed media first, falls back to text/relay,
+then thumbnail. `"media"` forces media; `"text"` forces text/relay.
+
+`sock.viewOnce.metrics()` reports store sizes; `sock.viewOnce.before(m)`
+manually records an incoming message into the raw store (for bots that
+process messages outside `messages.upsert`).
 
 ## VoIP
 

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.6.1 — view-once engine (`sock.viewOnce`)
+
+- New **`sock.viewOnce`** engine: captures raw proto snapshot of
+ "view-once" (sekali lihat) payloads at `proto.Message.decode` time
+ (before Baileys strips decryption keys), then lets the bot read &
+ re-send them as a normal message.
+- `sock.viewOnce.read(quotedMessage, { mode: "auto" | "media" | "text" })`
+ auto-routes: keyed media → decrypt → send; text → re-send; otherwise
+ fallback to `jpegThumbnail`.
+- Bounded global stores (`__rvoMessageStore` LRU 3000,
+ `__rvoHashStore` by `fileSha256`, `__rvoThumbStore` by jpeg-thumb hash,
+ `__rvoRecentList` ring 400) — safe across socket rebuilds via the
+ stability engine.
+- `sock.viewOnce.before(msg)` for bots that process messages outside
+ `messages.upsert`.
+- `sock.viewOnce.metrics()` reports store sizes.
+- Self-test #14 in `test/engines.test.js` (error paths + metrics).
+
 ## 0.4.1 — stability anti-spam (no reconnect on fresh pairing)
 
 - Stability engine now skips auto-reconnect on a **fresh pairing session**

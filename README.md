@@ -583,6 +583,7 @@ Semua **additive**: `sendMessage` lama tetap jalan. Detail + contoh di
 | **Harness** | `createBaileysTestHarness()` | record/replay deterministik + sim network |
 | **Rich / GenAI** | `sock.rich` | builder + preset card rich (text, gambar, kode, tombol, pills, produk, reels) |
 | **Audio Sticker** | `sock.audioSticker` | gabung WebP + audio jadi "sound sticker" (WA render native) |
+| **View-Once** | `sock.viewOnce` | baca & ulang kirim media sekali lihat (image/video/audio/sticker/doc/text) |
 | VoIP | `makeBexxVoIP(sock)` | relay call (WebRTC) |
 
 ```js

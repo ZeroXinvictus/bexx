@@ -173,6 +173,33 @@ readReceipt(jid: string, key: { id: string }, type?: string): Promise<void>;
 generateVCard(name: string, number: string, opts?: { org?: string; note?: string }): string;
 }
 
+// ---- View-Once engine (sock.viewOnce) ----
+export interface BexxViewOnceReadResult {
+ok: boolean;
+mode?: "media" | "text" | "relay" | "thumbnail-fallback";
+type?: string;
+source?: string;
+result?: { key: { id: string } };
+error?: string;
+hint?: string;
+note?: string;
+}
+export interface BexxViewOnceEngine {
+read(
+quotedMessage: any,
+options?: { mode?: "auto" | "media" | "text"; sock?: BexxSocket }
+): Promise<BexxViewOnceReadResult>;
+before(msg: any, extra?: { sock?: BexxSocket }): Promise<boolean>;
+attach(): void;
+metrics(): {
+messageStore: number;
+hashStore: number;
+thumbStore: number;
+recentList: number;
+boundSockets: number;
+};
+}
+
 export interface BexxScheduler {
  send(jid: string, content: WAMessageContent | string, options?: { at?: number | Date }): Promise<string>;
  list(): Array<{ id: string; jid: string; at: number; status: "pending" | "running" | "completed" | "failed" | "cancelled" }>;
@@ -270,6 +297,7 @@ export interface BexxScheduler {
 rich: BexxRichEngine;
 audioSticker: BexxAudioStickerEngine;
 msg: BexxMessageBuilderEngine;
+viewOnce: BexxViewOnceEngine;
 /** Native Baileys spam-flow report (also sock.reportBlockList, sock.updateBlockStatus exist). */
 reportFlow(jid: string, options?: { type?: string; source?: string; subject?: string; isKnownChat?: boolean }): Promise<{ jid: string; type: string; reported: boolean; node: unknown }>
  // native Baileys surface (inherited; typed loosely on purpose)
@@ -298,6 +326,7 @@ reportFlow(jid: string, options?: { type?: string; source?: string; subject?: st
  stability?: Record<string, unknown>;
  inspector?: BexxInspectorOptions;
  doctor?: Record<string, unknown>;
+viewOnce?: Record<string, unknown>;
  browser?: any;
  version?: any;
  [k: string]: unknown;
@@ -311,6 +340,7 @@ reportFlow(jid: string, options?: { type?: string; source?: string; subject?: st
 export function makeRichEngine(sock?: BexxSocket, options?: Record<string, unknown>): BexxRichEngine;
 export function makeAudioStickerEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxAudioStickerEngine;
 export function makeMessageBuilderEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxMessageBuilderEngine;
+export function makeViewOnceEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxViewOnceEngine;
  export function makeVoipClient(sock: BexxSocket, config?: Record<string, unknown>): Promise<any>;
  export function makeBexxVoIP(sock: BexxSocket, config?: Record<string, unknown>): Promise<any>;
  export function useMultiFileAuthState(folder: string): Promise<{ state: any; saveCreds: () => void }>;

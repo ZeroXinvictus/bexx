@@ -392,6 +392,51 @@ process.exit(1);
 
  console.log("✓ msg (poll/react/contact/location/buttons/list/groupMembers/vCard)");
 }
+// 14) VIEW-ONCE ENGINE: store, metrics, error paths
+{
+const { makeViewOnceEngine } = require("../lib/cjs/Engine/view-once.js");
+const sock = {
+ev: new EventEmitter(),
+_sent: [],
+sendMessage: async (jid, content, opts) => {
+sock._sent.push({ jid, content, opts });
+return { key: { id: "rvo-1", remoteJid: jid } };
+}
+};
+const v = makeViewOnceEngine(sock, {});
+assert.strictEqual(typeof v.read, "function", "read() exposed");
+assert.strictEqual(typeof v.before, "function", "before() exposed");
+assert.strictEqual(typeof v.attach, "function", "attach() exposed");
+const m = v.metrics();
+assert.strictEqual(typeof m.messageStore, "number");
+assert.strictEqual(typeof m.hashStore, "number");
+assert.strictEqual(typeof m.thumbStore, "number");
+assert.strictEqual(typeof m.recentList, "number");
+assert.strictEqual(m.boundSockets, 1, "socket bound to engine");
+
+// error: no quoted message
+const r1 = await v.read(undefined);
+assert.strictEqual(r1.ok, false);
+assert.strictEqual(r1.error, "NO_QUOTED_MESSAGE");
+
+// error: empty payload (no quoted, no context)
+const r2 = await v.read({ chat: "a@s.whatsapp.net" });
+assert.strictEqual(r2.ok, false);
+assert.strictEqual(r2.error, "EMPTY_VIEW_ONCE_PAYLOAD");
+
+// error: not a view-once message (plain text quoted)
+const r3 = await v.read({
+chat: "a@s.whatsapp.net",
+quoted: {
+message: { extendedTextMessage: { text: "plain" } },
+key: { id: "abc", remoteJid: "a@s.whatsapp.net" }
+}
+});
+assert.strictEqual(r3.ok, false);
+assert.strictEqual(r3.error, "NOT_VIEW_ONCE");
+
+console.log("✓ viewOnce (no-arg / empty / not-view-once error paths + metrics)");
+}
 console.log("\nAll engine self-tests passed.");
 })().catch(err => {
  console.error("SELF-TEST FAILED:", err);
