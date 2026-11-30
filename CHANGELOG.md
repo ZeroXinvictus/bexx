@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.1 — view-once engine + audio-sticker proto fix + compact session store + new rich primitives
+## 0.6.1 — view-once engine + audio-sticker proto fix + compact session store + new rich primitives + stealth guard
 
 - New **`sock.viewOnce`** engine: captures raw proto snapshot of
  "view-once" (sekali lihat) payloads at `proto.Message.decode` time
@@ -76,6 +76,33 @@
  All 7 are wired into `rich.card(...)` pass-through and have presets
  (`presets.quickReplies`, `presets.progress`, `presets.steps`,
  `presets.timeline`).
+- **`makeStealthGuard` — anti-detect group guard** (new, `sock.stealth`).
+ When a group member's message arrives as a ciphertext stub (WA "hide"
+ flag on decrypt failure), the guard tracks failures per author and
+ auto-revokes / re-invites the member after a threshold. Owners /
+ admins / protected numbers are exempt. All logs are throttled so a
+ spammer can't flood the console.
+ - `MODE_OFF` (0) — do nothing (default per chat)
+ - `MODE_ON` (1) — auto-revoke failing authors after threshold
+ - `MODE_WARN` (2) — log only, no action
+ - circuit breaker: if 3+ distinct authors fail in the same window,
+ the group is paused (not revoked) for `breakerPauseMs`
+ - `sock.stealth.setMode(chatJid, MODE_ON)` — per-chat mode
+ - `sock.stealth.stats()` — `{ seen, handled, groupAuthors, pauses,
+ notices, modes, cfg }`
+ - ported from `@blckrose/baileys` stealth-guard, adapted CJS
+
+- **`BaileysManager` compact backend** (new, bexx 0.6.1+).
+ `BaileysManager` now defaults to the compact session store
+ (`backend: "compact"`). All sessions share one encrypted `.rdb`
+ file instead of one `auth/` dir per session.
+ - `backend: "compact"` (default) — one `.rdb` file for all sessions
+ - `backend: "multi-file"` (legacy) — one `auth/` dir per session
+ - `mgr.stats()` — `{ backend, sessions, totalKeys, preKeys,
+ fileBytes, locked, lockPath }`
+ - per-session saveCreds wired to `creds.update` event
+ - initial flush on `create()` so the `.rdb` file exists immediately
+
 
 ## 0.4.1 — stability anti-spam (no reconnect on fresh pairing)
 

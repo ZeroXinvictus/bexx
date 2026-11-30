@@ -304,7 +304,33 @@ export interface BexxScheduler {
  reset(): void;
 }
 
- // ---- the socket returned by makeWASocket: native Baileys surface + bexx engines ----
+ // ---- Stealth Guard (sock.stealth) ----
+export declare const MODE_OFF: 0;
+export declare const MODE_ON: 1;
+export declare const MODE_WARN: 2;
+export interface BexxStealthGuard {
+  MODE_OFF: 0;
+  MODE_ON: 1;
+  MODE_WARN: 2;
+  attach(sock?: BexxSocket): BexxSocket;
+  isAttached(sock: BexxSocket): boolean;
+  setMode(chatJid: string, mode: 0 | 1 | 2): void;
+  getMode(chatJid: string): number;
+  getConfig(): Record<string, unknown>;
+  inspect(msg: any, upsertType?: string): Promise<string>;
+  stats(): {
+    seen: number;
+    handled: number;
+    groupAuthors: number;
+    pauses: number;
+    notices: number;
+    modes: number;
+    cfg: Record<string, unknown>;
+  };
+  __reset(): void;
+}
+
+// ---- the socket returned by makeWASocket: native Baileys surface + bexx engines ----
 
  export interface BexxSocket extends EventEmitter {
  // bexx extension engines
@@ -319,6 +345,7 @@ rich: BexxRichEngine;
 audioSticker: BexxAudioStickerEngine;
 msg: BexxMessageBuilderEngine;
 viewOnce: BexxViewOnceEngine;
+stealth: BexxStealthGuard;
 /** Native Baileys spam-flow report (also sock.reportBlockList, sock.updateBlockStatus exist). */
 reportFlow(jid: string, options?: { type?: string; source?: string; subject?: string; isKnownChat?: boolean }): Promise<{ jid: string; type: string; reported: boolean; node: unknown }>
  // native Baileys surface (inherited; typed loosely on purpose)
@@ -348,6 +375,7 @@ reportFlow(jid: string, options?: { type?: string; source?: string; subject?: st
  inspector?: BexxInspectorOptions;
  doctor?: Record<string, unknown>;
 viewOnce?: Record<string, unknown>;
+stealth?: Record<string, unknown>;
  browser?: any;
  version?: any;
  [k: string]: unknown;
@@ -362,6 +390,7 @@ export function makeRichEngine(sock?: BexxSocket, options?: Record<string, unkno
 export function makeAudioStickerEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxAudioStickerEngine;
 export function makeMessageBuilderEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxMessageBuilderEngine;
 export function makeViewOnceEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxViewOnceEngine;
+export function makeStealthGuard(sock: BexxSocket, options?: Record<string, unknown>): BexxStealthGuard;
  export function makeVoipClient(sock: BexxSocket, config?: Record<string, unknown>): Promise<any>;
  export function makeBexxVoIP(sock: BexxSocket, config?: Record<string, unknown>): Promise<any>;
  export function useRoseDBAuthState(options?: {
