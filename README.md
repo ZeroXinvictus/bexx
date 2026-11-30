@@ -342,7 +342,7 @@ await replayPlanning(sock, jid, [
 | Stability | `sock.stability` | Auto-reconnect + heartbeat + graceful degradation |
 | Inspector | `sock.inspector` | Protocol capture with redaction |
 | Doctor | `sock.doctor` | Session diagnostics (safe-refusal) |
-| Harness | `createBexxTestHarness()` | Record/replay + network simulation |
+| Harness | `createTestHarness()` | Record/replay + network simulation |
 | Rich / GenAI | `sock.rich` | Builder + preset card rich messages |
 | Audio Sticker | `sock.audioSticker` | WebP + audio "sound sticker" |
 | View-Once | `sock.viewOnce` | Read & re-send view-once media |

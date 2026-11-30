@@ -91,7 +91,7 @@ export const {
 	makeScheduler,
 	makeProtocolInspector,
 	makeSessionDoctor,
-	createBexxTestHarness,
+	createTestHarness,
 	makeRichEngine,
 	generateRichMessage,
 	makeAudioStickerEngine,
@@ -103,7 +103,7 @@ export const {
 	useRoseDBAuthState,
 	createCompactSessionStore,
 	// Multi-session
-	BexxManager,
+	SessionManager,
 	// Competitor ports
 	createReportingInfoStore,
 	makeSpamReportSocket,

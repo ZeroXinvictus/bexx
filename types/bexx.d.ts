@@ -402,7 +402,7 @@ stealth?: Record<string, unknown>;
  export function makeWASocket(options?: BexxMakeWASocketOptions): BexxSocket;
  export function makeSessionDoctor(sock: BexxSocket, options?: Record<string, unknown>): BexxSessionDoctor;
  export function makeProtocolInspector(sock: BexxSocket, options?: BexxInspectorOptions): BexxProtocolInspector;
- export function createBexxTestHarness(options?: { latencyMs?: number; expectTimeoutMs?: number }): BexxTestHarness;
+ export function createTestHarness(options?: { latencyMs?: number; expectTimeoutMs?: number }): BexxTestHarness;
 export function makeRichEngine(sock?: BexxSocket, options?: Record<string, unknown>): BexxRichEngine;
 export function makeAudioStickerEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxAudioStickerEngine;
 export function makeMessageBuilderEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxMessageBuilderEngine;
@@ -413,7 +413,7 @@ export function makeMessageCache(options?: Record<string, unknown>): BexxMessage
 export function makeMediaEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxMediaEngine;
 export function makeScheduler(sock: BexxSocket, options?: Record<string, unknown>): BexxScheduler;
 export function makeStabilityEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxStabilityEngine;
-export class BexxManager {
+export class SessionManager {
   constructor(makeSocket: Function, options?: Record<string, unknown>);
   create(sessionId: string, config?: Record<string, unknown>): Promise<BexxSocket>;
   get(sessionId: string): BexxSocket | undefined;

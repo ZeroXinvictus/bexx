@@ -147,8 +147,8 @@
  notices, modes, cfg }`
  - ported from `@blckrose/baileys` stealth-guard, adapted CJS
 
-- **`BexxManager` compact backend** (new, bexx 0.6.1+).
- `BexxManager` now defaults to the compact session store
+- **`SessionManager` compact backend** (new, bexx 0.6.1+).
+ `SessionManager` now defaults to the compact session store
  (`backend: "compact"`). All sessions share one encrypted `.rdb`
  file instead of one `auth/` dir per session.
  - `backend: "compact"` (default) — one `.rdb` file for all sessions
@@ -201,7 +201,7 @@
   + MIME + type routing (image/video/audio/document/sticker).
 - **`sock.schedule`** — persistent, restart-safe scheduled jobs (JSON file),
   retry on reconnect, cancel/list.
-- **`BexxManager`** — multi-session in one process: per-session auth isolation,
+- **`SessionManager`** — multi-session in one process: per-session auth isolation,
   auto-reconnect w/ backoff, state tracking.
 - Engine self-tests: `test/engines.test.js` (`npm test`).
 - Deliberately **skipped**: Message Transaction Engine (rollback/idempotency) —
