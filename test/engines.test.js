@@ -706,6 +706,175 @@ assert.throws(() => msg.sendComment({ id: "x" }, "hi"), /remoteJid is required/)
 assert.throws(() => msg.sendQuestion("x", ""), /text is required/);
 console.log("\u2713 msg NEW (7 builders + error handling)");
 }
+// 21) PROTOCOL ENGINE — middleware, diff, utils, guard, filter
+{
+const { makeProtocolEngine } = require("../lib/cjs/Engine/protocol.js");
+const { EventEmitter } = require("node:events");
+const sock = { ev: new EventEmitter(), sendNode: async () => {} };
+const proto = makeProtocolEngine(sock, {});
+const node = { tag: "msg", attrs: { id: "1" }, content: [{ tag: "conv", content: "hi" }] };
+assert.strictEqual(proto.find(node, "conv")?.tag, "conv");
+assert.ok(proto.depth(node) >= 1);
+assert.ok(proto.size(node) > 0);
+const c = proto.clone(node);
+assert.strictEqual(c.tag, "msg");
+assert.notStrictEqual(c, node);
+const d = proto.diff(node, { tag: "msg", attrs: { id: "2" }, content: [{ tag: "new" }] });
+assert.ok(d.added.includes("new"));
+assert.ok(d.removed.includes("conv"));
+assert.ok(d.attrs.changed.id);
+const g = proto.validate(node, { maxDepth: 1 });
+assert.strictEqual(g.ok, false);
+assert.ok(g.issues.length > 0);
+const f = proto.filterEvents({ allow: ["a", "b"] });
+assert.strictEqual(f("a", {}), true);
+assert.strictEqual(f("c", {}), false);
+let mwOk = false;
+proto.use(async () => { mwOk = true; });
+assert.strictEqual(mwOk, false); // middleware only runs on sendNode
+console.log("\u2713 protocol (find/diff/clone/guard/filter/middleware)");
+}
+
+// 22) TRACE ENGINE — start/span/end/correlate/timeline/metrics
+{
+const { makeTraceEngine } = require("../lib/cjs/Engine/trace.js");
+const { EventEmitter } = require("node:events");
+const sock = { ev: new EventEmitter() };
+const trace = makeTraceEngine(sock, {});
+const tid = trace.start("send", { msgId: "abc" });
+const sp = trace.span("encrypt");
+trace.endSpan(sp);
+trace.end("ok");
+const corr = trace.correlate("abc");
+assert.ok(corr.events.length > 0);
+const tl = trace.timeline({ limit: 10 });
+assert.ok(tl.length > 0);
+const m = trace.metrics();
+assert.ok(m.uptimeMs >= 0);
+const prof = trace.profile("send");
+assert.strictEqual(prof.operation, "send");
+console.log("\u2713 trace (start/span/end/correlate/timeline/metrics/profile)");
+}
+
+// 23) HOOKS ENGINE — on/emit/wrapError/retryPolicy/recordCrash
+{
+const { makeHooksEngine } = require("../lib/cjs/Engine/hooks.js");
+const { EventEmitter } = require("node:events");
+const sock = { ev: new EventEmitter() };
+const hooks = makeHooksEngine(sock, {});
+let called = false;
+hooks.on("beforeSend", () => { called = true; });
+await hooks.emit("beforeSend", {});
+assert.strictEqual(called, true);
+const errObj = Object.assign(new Error("connection reset"), { code: "ECONNRESET" });
+const err = hooks.wrapError(errObj, { operation: "sendNode" });
+assert.strictEqual(err.code, "BEXX_ECONNRESET");
+assert.strictEqual(err.retryable, true);
+assert.strictEqual(err.retryable, true);
+hooks.recordCrash(new Error("test"), { operation: "x" });
+assert.strictEqual(hooks.getLastCrash().crashCount, 1);
+// retryPolicy: first call fails, second succeeds
+let attempts = 0;
+const result = await hooks.retryPolicy("test", async () => {
+ attempts++;
+ if (attempts < 2) throw Object.assign(new Error("ECONNRESET"), { code: "ECONNRESET" });
+ return "ok";
+}, { maxAttempts: 3, baseMs: 1 });
+assert.strictEqual(result, "ok");
+assert.strictEqual(attempts, 2);
+console.log("\u2713 hooks (on/emit/wrapError/retryPolicy/recordCrash)");
+}
+
+// 24) DIAGNOSTICS ENGINE — health/snapshot/capabilities/report
+{
+const { makeDiagnosticsEngine } = require("../lib/cjs/Engine/diagnostics.js");
+const { EventEmitter } = require("node:events");
+const sock = { ev: new EventEmitter(), ws: { isOpen: true }, authState: { creds: { me: { id: "x@s.whatsapp.net" } }, keys: {} } };
+const diag = makeDiagnosticsEngine(sock, {});
+const h = diag.health();
+assert.strictEqual(h.state, "READY");
+const snap = diag.snapshot();
+assert.ok(snap.uptimeMs >= 0);
+const caps = diag.capabilities();
+assert.strictEqual(caps.waProto, true);
+const report = diag.report();
+assert.ok(report.health.state);
+console.log("\u2713 diagnostics (health/snapshot/capabilities/report)");
+}
+
+// 25) REGRESSION ENGINE — record/replay/mockSocket/link
+{
+const { makeRegressionEngine } = require("../lib/cjs/Engine/regression.js");
+const { EventEmitter } = require("node:events");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const sock = { ev: new EventEmitter() };
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "bexx-reg-"));
+const reg = makeRegressionEngine(sock, { dir: tmpDir });
+const file = reg.record("test", { tag: "message" });
+assert.ok(fs.existsSync(file));
+const mock = reg.mockSocket();
+assert.ok(mock.user?.id?.includes("mock"));
+reg.link("a", "b");
+assert.strictEqual(reg.getGraph().length, 1);
+fs.rmSync(tmpDir, { recursive: true, force: true });
+console.log("\u2713 regression (record/replay/mockSocket/link)");
+}
+
+// 26) COMPAT ENGINE — queryBuilder/pluginApi/stable send
+{
+const { makeCompatEngine } = require("../lib/cjs/Engine/compat.js");
+const { EventEmitter } = require("node:events");
+const sock = { ev: new EventEmitter(), sendMessage: async () => ({ key: { id: "x" } }), query: async () => ({}), sendNode: async () => {} };
+const compat = makeCompatEngine(sock, {});
+const q = compat.protocol.query({ tag: "iq" });
+const built = q.tag("iq").attrs({ type: "set" }).build();
+assert.strictEqual(built.tag, "iq");
+assert.strictEqual(built.attrs.type, "set");
+const api = compat.pluginApi();
+assert.ok(api.socket);
+assert.ok(typeof api.send === "function");
+console.log("\u2713 compat (queryBuilder/pluginApi/stable)");
+}
+
+// 27) SCHEMA ENGINE — observe/exportTypeScript/generateDocs
+{
+const { makeSchemaEngine } = require("../lib/cjs/Engine/schema.js");
+const schema = makeSchemaEngine({}, {});
+schema.observe({ tag: "message", attrs: { id: "x", type: "text" }, content: [{ tag: "conversation" }] });
+schema.observe({ tag: "message", attrs: { id: "y" }, content: [{ tag: "imageMessage" }] });
+const ts = schema.exportTypeScript("message");
+assert.ok(ts.includes("interface"));
+assert.ok(ts.includes("attrs"));
+const docs = schema.generateDocs("message");
+assert.ok(docs.includes("## message"));
+assert.ok(docs.includes("Attributes"));
+const json = schema.exportJSON("message");
+assert.ok(json.attrs.id);
+console.log("\u2713 schema (observe/exportTS/docs/JSON)");
+}
+
+// 28) EVENTGRAPH — link/chain/triggers/export
+{
+const { makeEventGraph } = require("../lib/cjs/Engine/event-graph.js");
+const { EventEmitter } = require("node:events");
+const eg = makeEventGraph({ ev: new EventEmitter() }, {});
+eg.link("connection.update", "app-state.sync");
+eg.link("app-state.sync", "messages.upsert");
+eg.link("messages.upsert", "handler");
+const chain = eg.chain("handler");
+assert.strictEqual(chain.length, 3);
+const trig = eg.triggers("connection.update");
+assert.ok(trig.length >= 1);
+const exp = eg.export();
+assert.strictEqual(exp.nodes.length, 4);
+assert.strictEqual(exp.edges.length, 3);
+assert.strictEqual(eg.nodeCount, 4);
+assert.strictEqual(eg.edgeCount, 3);
+console.log("\u2713 eventGraph (link/chain/triggers/export)");
+}
+
 console.log("\nAll engine self-tests passed.");
 })().catch(err => {
  console.error("SELF-TEST FAILED:", err);
