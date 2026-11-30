@@ -391,6 +391,23 @@ export function makeAudioStickerEngine(sock: BexxSocket, options?: Record<string
 export function makeMessageBuilderEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxMessageBuilderEngine;
 export function makeViewOnceEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxViewOnceEngine;
 export function makeStealthGuard(sock: BexxSocket, options?: Record<string, unknown>): BexxStealthGuard;
+export function makeMessageQueue(sock: BexxSocket, options?: Record<string, unknown>): BexxQueue;
+export function makeMessageCache(options?: Record<string, unknown>): BexxMessageCache;
+export function makeMediaEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxMediaEngine;
+export function makeScheduler(sock: BexxSocket, options?: Record<string, unknown>): BexxScheduler;
+export function makeStabilityEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxStabilityEngine;
+export class BaileysManager {
+  constructor(makeSocket: Function, options?: Record<string, unknown>);
+  create(sessionId: string, config?: Record<string, unknown>): Promise<BexxSocket>;
+  get(sessionId: string): BexxSocket | undefined;
+  state(sessionId: string): string | undefined;
+  states(): Record<string, string>;
+  stats(): Promise<Record<string, unknown>>;
+  close(sessionId: string): Promise<void>;
+  closeAll(): Promise<void>;
+  has(sessionId: string): boolean;
+  size(): number;
+}
  export function makeVoipClient(sock: BexxSocket, config?: Record<string, unknown>): Promise<any>;
  export function makeBexxVoIP(sock: BexxSocket, config?: Record<string, unknown>): Promise<any>;
  export function useRoseDBAuthState(options?: {
