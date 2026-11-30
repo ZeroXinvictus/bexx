@@ -360,14 +360,9 @@ audioSticker: BexxAudioStickerEngine;
 msg: BexxMessageBuilderEngine;
 viewOnce: BexxViewOnceEngine;
 stealth: BexxStealthGuard;
-	protocol: BexxProtocolEngine;
-	trace: BexxTraceEngine;
-	hooks: BexxHooksEngine;
 	diagnostics: BexxDiagnosticsEngine;
-	regression: BexxRegressionEngine;
-	compat: BexxCompatEngine;
-	schema: BexxSchemaEngine;
-	eventGraph: BexxEventGraph;
+	trace: BexxTraceEngine;
+	protocol: BexxProtocolEngine;
 /** Native Baileys spam-flow report (also sock.reportBlockList, sock.updateBlockStatus exist). */
 reportFlow(jid: string, options?: { type?: string; source?: string; subject?: string; isKnownChat?: boolean }): Promise<{ jid: string; type: string; reported: boolean; node: unknown }>
  // native Baileys surface (inherited; typed loosely on purpose)
@@ -403,99 +398,7 @@ stealth?: Record<string, unknown>;
  [k: string]: unknown;
 }
 
- // ---- Protocol Engine (sock.protocol) — #1 middleware, #3 diff, #13 utils, #14 guard, #31 filter, #17 error context ----
-export interface BexxProtocolEngine {
-	use(fn: (node: any, ctx: { traceId: string; direction: string; tag?: string; ts: number; rejected?: boolean; error?: string }) => any): BexxProtocolEngine;
-	guard(rules: { requireTag?: boolean; maxTagLength?: number; maxDepth?: number; maxSize?: number; allowedTags?: string[]; forbiddenTags?: string[] }): BexxProtocolEngine;
-	diff(oldNode: any, newNode: any): { added: string[]; removed: string[]; changed: Array<{ field: string; from?: unknown; to?: unknown }>; attrs: { added: Record<string, string>; removed: Record<string, string>; changed: Record<string, { from: string; to: string }> } };
-	find(node: any, tag: string, depth?: number): any;
-	findAll(node: any, tag: string, depth?: number): any[];
-	getAttr(node: any, path: string): string | undefined;
-	setAttr(node: any, key: string, value: string | number): any;
-	removeChild(node: any, tag: string): number;
-	clone(node: any): any;
-	merge(base: any, overlay: any): any;
-	normalize(node: any): any;
-	depth(node: any): number;
-	size(node: any): number;
-	validate(node: any, rules?: Record<string, unknown>): { ok: boolean; issues: string[]; node: any };
-	filterEvents(options: { allow?: string[]; deny?: string[]; jids?: string[]; tags?: string[] }): (event: string, data: any) => boolean;
-	makeErrorContext(err: unknown, extra?: Record<string, unknown>): { code: string; message: string; traceId: string; retryable: boolean };
-}
-
-// ---- Trace Engine (sock.trace) — #4 trace, #7 timeline, #32 correlation, #22 profiler, #21 metrics ----
-export interface BexxTraceEngine {
-	start(operation: string, data?: Record<string, unknown>): string;
-	span(name: string, data?: Record<string, unknown>): { name: string; startedAt: number; endedAt: number | null; status: string } | null;
-	endSpan(span: any): void;
-	end(status?: string, error?: unknown): void;
-	fail(err: unknown): void;
-	correlate(msgId: string): { msgId: string; events: any[] };
-	timeline(filter?: { event?: string; jid?: string; msgId?: string; traceId?: string; error?: boolean; from?: number; to?: number; limit?: number }): any[];
-	profile(operationName: string): { operation: string; totalMs: number; spans: Array<{ name: string; ms: number | null; status: string }> };
-	metrics(): Record<string, number>;
-}
-
-// ---- Hooks Engine (sock.hooks) — #30 lifecycle, #18 retry, #17 error context, #33 crash ----
-export interface BexxHooksEngine {
-	on(event: string, fn: (ctx: Record<string, unknown>) => any | Promise<any>): () => void;
-	emit(event: string, ctx?: Record<string, unknown>): Promise<{ aborted: boolean; ctx: Record<string, unknown> }>;
-	wrapError(err: unknown, extra?: Record<string, unknown>): { code: string; name: string; message: string; retryable: boolean; traceId: string };
-	retryPolicy<T>(operation: string, fn: () => Promise<T>, opts?: { maxAttempts?: number; baseMs?: number; maxMs?: number; retryable?: (err: unknown) => boolean }): Promise<T>;
-	recordCrash(err: unknown, context?: Record<string, unknown>): void;
-	getLastCrash(): { context: Record<string, unknown> | null; ts: number; crashCount: number };
-}
-
-// ---- Diagnostics Engine (sock.diagnostics) — #15 health, #16 snapshot, #28 capabilities, #34 report ----
-export interface BexxDiagnosticsEngine {
-	health(): { state: "READY" | "DEGRADED" | "RECOVERING" | "ERROR"; detail: string; uptimeMs: number; staleMs: number };
-	snapshot(): Record<string, unknown>;
-	capabilities(): Record<string, boolean>;
-	report(): Record<string, unknown>;
-}
-
-// ---- Regression Engine (sock.regression) — #8/9/10/25/26 ----
-export interface BexxRegressionEngine {
-	record(name: string, data: unknown): string;
-	replay(fixturePath: string): unknown;
-	run(dir?: string): Promise<{ total: number; pass: number; changed: number; failed: number }>;
-	mockSocket(overrides?: Record<string, unknown>): any;
-	link(fromEvent: string, toEvent: string, data?: Record<string, unknown>): void;
-	getGraph(): Array<{ from: string; to: string; ts: number; data: Record<string, unknown> }>;
-	fixtureDir: string;
-}
-
-// ---- Compat Engine (sock.compat) — #11/12/29 ----
-export interface BexxCompatEngine {
-	send(jid: string, content: string | Record<string, unknown>, opts?: Record<string, unknown>): Promise<{ key: { id: string } }>;
-	protocol: { query(node: Record<string, unknown>): any; raw(node: Record<string, unknown>, timeoutMs?: number): Promise<unknown>; sendNode(node: Record<string, unknown>): Promise<void> };
-	pluginApi(): { socket: unknown; send: unknown; metrics: () => Record<string, unknown>; version: string };
-}
-
-// ---- Schema Engine (sock.schema) — #13/35 ----
-export interface BexxSchemaEngine {
-	observe(node: Record<string, unknown>): void;
-	observeBatch(nodes: Array<Record<string, unknown>>): void;
-	getSchema(tag: string): Record<string, unknown> | null;
-	exportJSON(tag?: string): unknown;
-	exportTypeScript(tag?: string): string;
-	generateDocs(tag?: string): string;
-	clear(): void;
-}
-
-// ---- EventGraph (sock.eventGraph) — #6 ----
-export interface BexxEventGraph {
-	link(fromEvent: string, toEvent: string, data?: Record<string, unknown>): void;
-	chain(event: string, depth?: number): Array<{ from: string; to: string; ts: number; data: Record<string, unknown> }>;
-	triggers(event: string, depth?: number): Array<{ from: string; to: string; ts: number; data: Record<string, unknown> }>;
-	autoLink(events?: string[]): () => void;
-	export(): { nodes: Array<{ id: string; label: string; count: number; lastTs: number }>; edges: Array<{ id: number; source: string; target: string; ts: number }> };
-	clear(): void;
-	nodeCount: number;
-	edgeCount: number;
-}
-
-// ---- factories ----
+ // ---- factories ----
  export function makeWASocket(options?: BexxMakeWASocketOptions): BexxSocket;
  export function makeSessionDoctor(sock: BexxSocket, options?: Record<string, unknown>): BexxSessionDoctor;
  export function makeProtocolInspector(sock: BexxSocket, options?: BexxInspectorOptions): BexxProtocolInspector;
@@ -510,15 +413,6 @@ export function makeMessageCache(options?: Record<string, unknown>): BexxMessage
 export function makeMediaEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxMediaEngine;
 export function makeScheduler(sock: BexxSocket, options?: Record<string, unknown>): BexxScheduler;
 export function makeStabilityEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxStabilityEngine;
-export function makeProtocolEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxProtocolEngine;
-export function makeTraceEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxTraceEngine;
-export function makeHooksEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxHooksEngine;
-export function makeDiagnosticsEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxDiagnosticsEngine;
-export function makeRegressionEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxRegressionEngine;
-export function makeCompatEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxCompatEngine;
-export function makeSchemaEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxSchemaEngine;
-export function makeEventGraph(sock: BexxSocket, options?: Record<string, unknown>): BexxEventGraph;
-
 export class BaileysManager {
   constructor(makeSocket: Function, options?: Record<string, unknown>);
   create(sessionId: string, config?: Record<string, unknown>): Promise<BexxSocket>;
