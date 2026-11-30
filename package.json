@@ -1,6 +1,6 @@
 {
   "name": "@fidzzcodex/bexx",
-  "version": "0.0.2",
+  "version": "0.0.4",
   "description": "WhatsApp Web API for Node.js. CommonJS + ESM dual package with 529 exports: socket, engines, OOP builders, spam-report, username, registration, VoIP, session store, crypto, and full WA proto access.",
   "keywords": [
     "whatsapp",
@@ -17,13 +17,13 @@
     "protobuf",
     "commonjs"
   ],
-  "homepage": "https://github.com/ZarOffc11/bexx",
+  "homepage": "https://github.com/ZeroXinvictus/bexx",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ZeroXinvictus/bexx.git"
   },
   "license": "MIT",
-  "author": "ZarOffc11",
+  "author": "ZeroXinvictus",
   "main": "./lib/index.js",
   "types": "./types/bexx.d.ts",
   "files": [
@@ -74,7 +74,7 @@
     "node": ">=20.0.0"
   },
   "bugs": {
-    "url": "https://github.com/ZarOffc11/bexx/issues"
+    "url": "https://github.com/ZeroXinvictus/bexx/issues"
   },
   "exports": {
     ".": {
@@ -98,8 +98,7 @@
     "access": "public"
   },
   "contributors": [
-    "ZarOffc11",
-    "WhiskeySockets/Baileys contributors"
+    "ZeroXinvictus"
   ],
   "type": "commonjs",
   "optionalDependencies": {
