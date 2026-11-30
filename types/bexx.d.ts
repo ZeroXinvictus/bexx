@@ -473,6 +473,55 @@ export class BaileysManager {
 export function createCompactSessionStore(options?: Parameters<typeof useRoseDBAuthState>[0]): ReturnType<typeof useRoseDBAuthState>;
 export function useMultiFileAuthState(folder: string): Promise<{ state: any; saveCreds: () => void }>;
 
+ // Competitor port exports
+ export function createReportingInfoStore(): Record<string, unknown>;
+ export function makeSpamReportSocket(sock: BexxSocket, config?: Record<string, unknown>): BexxSocket;
+ export function makeUsernameSocket(config: Record<string, unknown>): BexxSocket;
+ export function makeRegistrationSocket(config: Record<string, unknown>): BexxSocket;
+ export function getBanDetails(appealToken: string): Promise<Record<string, unknown> | null>;
+ export class hydra {
+ constructor(utils: Record<string, unknown>, waUploadToServer: (...args: unknown[]) => Promise<unknown>, relayMessageFn: (...args: unknown[]) => Promise<unknown>, config: Record<string, unknown>, sock: BexxSocket);
+ detectType(content: Record<string, unknown>): string | null;
+ handle(content: Record<string, unknown>, jid: string, quoted?: WAMessage): Promise<WAMessage | null>;
+ }
+ export function shouldSendCsToken(jid: string): boolean;
+ export function generateCsToken(args: { jid: string; nctSalt?: string; getLIDForPN: (jid: string) => Promise<string> }): Promise<string | undefined>;
+ export function decodeConsumerApplication(buffer: Buffer | Uint8Array): Record<string, unknown>;
+ export function captureEventStream(ev: import("node:events").EventEmitter, filename: string): { stop(): void };
+ export function tokenizeCode(code: string, language?: string): Array<{ highlightType: number; codeContent: string }>;
+ export function toUnified(submessages: Array<Record<string, unknown>>, uuid?: string): Record<string, unknown>;
+ export function generateTableContent(title: string, headers: string[], rows: Array<string[]>, quoted?: WAMessage, options?: Record<string, unknown>): WAMessageContent;
+ export function generateCodeBlockContent(code: string, quoted?: WAMessage, options?: Record<string, unknown>): WAMessageContent;
+ export function normalizeBotCapabilities(capabilities?: Array<string | number>): number[];
+ export function buildBotRichResponse(args?: Record<string, unknown>): WAMessageContent;
+ export function replayPlanning(sock: BexxSocket, jid: string, steps: Array<Record<string, unknown>>, finalContent: WAMessageContent, options?: Record<string, unknown>): Promise<WAMessage>;
+ export function buildCompositingPlaceholder(args?: Record<string, unknown>): WAMessageContent;
+ export function makeHumanizer(sock: BexxSocket, config?: Record<string, unknown> | boolean): BexxSocket;
+ export function makeJidResolver(sock: BexxSocket, opts?: Record<string, unknown>): Record<string, unknown>;
+ export class LRUMap {
+ constructor(options?: { max?: number; ttl?: number });
+ get(key: string): unknown;
+ set(key: string, value: unknown, ttlMs?: number): LRUMap;
+ has(key: string): boolean;
+ delete(key: string): boolean;
+ clear(): void;
+ }
+ export function makeStickerPack(stickers: Array<Record<string, unknown> | Buffer>, options?: Record<string, unknown>): WAMessageContent;
+ export const SplitPaymentStatus: Readonly<Record<string, number>>;
+ export const SPAM_FLOWS: Readonly<Record<string, string>>;
+ export const REPORT_REASON_CODES: Readonly<Record<string, number>>;
+ export const MessageBuilder: Record<string, unknown>;
+ export const AIRich: new (client: unknown) => Record<string, unknown>;
+ export const Button: new (client: unknown) => Record<string, unknown>;
+ export const Carousel: new (client: unknown) => Record<string, unknown>;
+ export const Toolkit: Record<string, unknown>;
+ export const PRIVACY_MEX_IDS: Readonly<Record<string, string>>;
+ export const USERNAME_QUERY_IDS: Readonly<Record<string, string>>;
+ export const MOBILE_TOKEN: Buffer;
+ export const MOBILE_REGISTRATION_ENDPOINT: string;
+ export const MOBILE_USERAGENT: string;
+ export const GRAPHQL_ENDPOINT: string;
+
  // The default export of bexx is the module namespace itself (CJS).
  export default { makeWASocket, useMultiFileAuthState, makeVoipClient, makeBexxVoIP };
 }

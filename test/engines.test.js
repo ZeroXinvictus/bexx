@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { EventEmitter } = require("node:events");
+const bexx = require("../lib/index.js");
 const { makeMessageQueue, makeMessageCache, makeScheduler, BaileysManager } = require("../lib/cjs/Engine/index.js");
 const { BaileysManager: BM } = require("../lib/cjs/Engine/manager.js");
 
@@ -812,6 +813,39 @@ assert.ok(Object.isFrozen(CodeBlockType));
 assert.strictEqual(NATIVE_FLOW_NAMES.length, 27);
 console.log("\u2713 elaina ports (bot-signature + native-flow + metaai)");
 }
+
+assert.strictEqual(typeof bexx.PRIVACY_MEX_IDS, 'object');
+assert.ok(Object.keys(bexx.PRIVACY_MEX_IDS).length >= 20);
+assert.strictEqual(typeof bexx.USERNAME_QUERY_IDS, 'object');
+assert.ok(bexx.MOBILE_TOKEN.length > 0);
+assert.strictEqual(typeof bexx.createReportingInfoStore, 'function');
+assert.strictEqual(typeof bexx.makeSpamReportSocket, 'function');
+assert.strictEqual(typeof bexx.makeUsernameSocket, 'function');
+assert.strictEqual(typeof bexx.makeRegistrationSocket, 'function');
+assert.strictEqual(typeof bexx.getBanDetails, 'function');
+assert.strictEqual(typeof bexx.shouldSendCsToken, 'function');
+assert.strictEqual(typeof bexx.generateCsToken, 'function');
+assert.strictEqual(typeof bexx.decodeConsumerApplication, 'function');
+assert.strictEqual(typeof bexx.captureEventStream, 'function');
+assert.strictEqual(typeof bexx.tokenizeCode, 'function');
+assert.strictEqual(typeof bexx.toUnified, 'function');
+assert.strictEqual(typeof bexx.generateTableContent, 'function');
+assert.strictEqual(typeof bexx.generateCodeBlockContent, 'function');
+assert.strictEqual(typeof bexx.normalizeBotCapabilities, 'function');
+assert.strictEqual(typeof bexx.buildBotRichResponse, 'function');
+assert.strictEqual(typeof bexx.replayPlanning, 'function');
+assert.strictEqual(typeof bexx.buildCompositingPlaceholder, 'function');
+assert.strictEqual(typeof bexx.makeHumanizer, 'function');
+assert.strictEqual(typeof bexx.makeJidResolver, 'function');
+assert.strictEqual(typeof bexx.LRUMap, 'function');
+assert.strictEqual(typeof bexx.makeStickerPack, 'function');
+assert.ok(bexx.SplitPaymentStatus);
+assert.strictEqual(typeof bexx.hydra, 'function');
+assert.strictEqual(typeof bexx.MessageBuilder, 'object');
+assert.strictEqual(typeof bexx.AIRich, 'function');
+assert.strictEqual(typeof bexx.Button, 'function');
+assert.strictEqual(typeof bexx.Carousel, 'function');
+console.log("\u2713 competitor ports (spam-report + username + registration + hydra + builders + utils)");
 
 console.log("\nAll engine self-tests passed.");
 })().catch(err => {

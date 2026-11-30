@@ -1,6 +1,61 @@
 # Changelog
 
-## 0.6.1 — view-once engine + audio-sticker proto fix + compact session store + new rich primitives + stealth guard
+## 0.7.0 — competitor feature ports + ESM dual package + OOP builders
+
+- **ESM dual package** — `esm/index.js` + `esm/package.json` (`"type": "module"`).
+  `package.json` `exports` map with `import` / `require` conditions + `module` field.
+  `bexx/WAProto` now also ships an ESM entry.
+- **Spam report system** — `makeSpamReportSocket` (`reportSpam`, `reportContact`,
+  `reportGroup`, `reportUser`, `reportMessage`, `reportAndBlockUser`),
+  `createReportingInfoStore` (in-memory reporting_tag store),
+  `SPAM_FLOWS` + `REPORT_REASON_CODES` constants.
+- **Username socket** — `makeUsernameSocket` (`checkUsername`, `setUsername`,
+  `checkAndSetUsername`, `deleteUsername`, `getMyUsername`,
+  `getUsernameRecommendations`, `setUsernamePin`, `findUserByUsername`,
+  `fetchContactUsernames`, `checkUsernameMulti`).
+- **Registration socket** — `makeRegistrationSocket` (`register`,
+  `requestRegistrationCode`) + `getBanDetails` (GraphQL BAN appeal status).
+- **Hydra dispatcher** — `hydra` class with `detectType` + auto-dispatch for
+  carousel, sticker-pack, payment, product, and status-mention messages.
+- **OOP message builders** — `AIRich`, `Carousel`, `Button`, `ButtonV2`,
+  `ORich`, `Toolkit` classes. `AIRich` supports `addText`, `addTable`,
+  `addCode`, `addImage`, `addVideo`, `addMap`, `addSource`, `addLatex`,
+  `addThinking`, `addProgress` + `send` / `sendEdit`.
+- **CS token** — `shouldSendCsToken` + `generateCsToken` (HMAC-SHA256
+  per-recipient conditional send token).
+- **Consumer application** — `decodeConsumerApplication` +
+  `consumerApplicationToMessage` for newsletter / channel content.
+- **Event stream** — `captureEventStream` + `readAndEmitEventStream`
+  for recording and replaying WA events.
+- **Rich message utils** — `tokenizeCode` (JS / Python / Go keywords),
+  `toUnified` (unified response builder), `LANGUAGE_KEYWORDS`.
+- **Message composer** — `generateTableContent`, `generateCodeBlockContent`,
+  `generateLatexContent`, `generateListContent`, `generateUnifiedResponseContent`.
+- **Bot capabilities** — `normalizeBotCapabilities`, `buildBotRichResponse`,
+  `buildBotCapabilityMetadata`.
+- **Meta compositing** — `buildCompositingPlaceholder`, `buildProgressIndicator`,
+  `buildSteps`, `buildReasoningSteps`, `buildSearchSteps`, `mixedSteps`,
+  `PlanningStepStatus`.
+- **Bot planning replay** — `replayPlanning` + `replayPlanningOnly`
+  (AI step animation via edit + delete placeholder).
+- **Humanizer** — `makeHumanizer(sock, config)` anti-detection typing delay
+  with jitter + presence update.
+- **JID resolver** — `makeJidResolver(sock, opts)` LID-to-PN resolver
+  with LRU cache, inflight dedup, group-metadata fallback.
+- **LRU map** — `LRUMap` class with optional per-entry TTL.
+- **Sticker pack** — `makeStickerPack(stickers, opts)` helper.
+- **Payment helpers** — `SplitPaymentStatus`, `ReminderFrequency`,
+  `ReminderStatus`, `money()`, `parsePayment()`, `parsePaymentStatus()`.
+- **Defaults** — `PRIVACY_MEX_IDS` (26 entries), `USERNAME_QUERY_IDS`,
+  `USERNAME_CHECK_RESULT`, `USERNAME_SOURCE`, `MOBILE_TOKEN`,
+  `MOBILE_REGISTRATION_ENDPOINT`, `MOBILE_USERAGENT`, `GRAPHQL_ENDPOINT`,
+  `GRAPHQL_ACCESS_TOKEN`, `GRAPHQL_BAN_STATUS_DOC_ID`,
+  `REGISTRATION_PUBLIC_KEY`, `WA_VERSION`.
+- **TypeScript types** — `types/bexx.d.ts` updated with all new exports.
+- **Tests** — 25/25 engine self-tests passing (including ESM smoke test
+  + competitor ports test).
+
+## 0.6.1 — view-once engine + audio-sticker proto fix + compact session store + new rich primitives + stealth guard — view-once engine + audio-sticker proto fix + compact session store + new rich primitives + stealth guard
 
 - New **`sock.viewOnce`** engine: captures raw proto snapshot of
  "view-once" (sekali lihat) payloads at `proto.Message.decode` time

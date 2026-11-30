@@ -103,7 +103,40 @@ export const {
 	useRoseDBAuthState,
 	createCompactSessionStore,
 	// Multi-session
-	BaileysManager
+	BaileysManager,
+	// Competitor ports
+	createReportingInfoStore,
+	makeSpamReportSocket,
+	makeUsernameSocket,
+	makeRegistrationSocket,
+	getBanDetails,
+	hydra,
+	shouldSendCsToken,
+	generateCsToken,
+	decodeConsumerApplication,
+	captureEventStream,
+	tokenizeCode,
+	toUnified,
+	generateTableContent,
+	generateCodeBlockContent,
+	normalizeBotCapabilities,
+	buildBotRichResponse,
+	replayPlanning,
+	buildCompositingPlaceholder,
+	makeHumanizer,
+	makeJidResolver,
+	LRUMap,
+	makeStickerPack,
+	MessageBuilder,
+	AIRich,
+	Button,
+	Carousel,
+	Toolkit,
+	PRIVACY_MEX_IDS,
+	USERNAME_QUERY_IDS,
+	MOBILE_TOKEN,
+	SPAM_FLOWS,
+	REPORT_REASON_CODES
 } = bexx;
 
 export default bexx;

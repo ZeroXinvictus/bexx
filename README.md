@@ -1,53 +1,64 @@
 # bexx
 
-WhatsApp Web API untuk Node.js. Fork `WhiskeySockets/Baileys` 7.0.0-rc14 dengan:
-output **CommonJS**, akses **WAProto** langsung (bundle 15 MB siap pakai),
-wrapper **VoIP two-way** (`BexxVoIPClient`), dan helper baru
-**`sendScheduledMessage`** + **`replyStatus`**.
+WhatsApp Web API for Node.js. Fork of `WhiskeySockets/Baileys` v7.0.0-rc14 with:
 
-> ⚠️ Tidak terafiliasi dengan WhatsApp. Gunakan sesuai ToS — jangan spam.
+- **CommonJS + ESM dual package**
+- Direct **WAProto** access (256 top-level messages, 40+ `Bot*`, 30+ `AI*`)
+- **VoIP two-way** call relay (`BexxVoIPClient`)
+- **17 engine modules** (queue, cache, media, scheduler, inspector, doctor, harness, rich, audio-sticker, view-once, stealth, stability, protocol, trace, diagnostics, message-builder)
+- **Spam report**, **username**, **registration**, **hydra** message dispatch
+- **OOP message builders** (AIRich, Carousel, Button, Toolkit)
+- **Compact encrypted session store** (`useRoseDBAuthState`)
+
+> Not affiliated with WhatsApp. Use in compliance with WhatsApp ToS.
 
 ```bash
 npm install bexx
 ```
 
-## Struktur paket
+## Package structure
 
-| Path | Isi |
+| Path | Contents |
 |---|---|
-| `bexx` | `makeWASocket` + semua Util/Type/Default/WABinary/WAM/WAUSync + VoIP + extras |
-| `bexx/WAProto` | proto WA lengkap (256 top-level message, 40+ `Bot*`, 30+ `AI*`, dll) |
+| `bexx` | `makeWASocket` + all Utils / Types / Defaults / WABinary / WAM / WAUSync + VoIP + engines + builders |
+| `bexx/WAProto` | Complete WA proto bundle (CJS + ESM) |
+| `bexx/esm` | ESM entry point (re-exports from CJS) |
 
 ## Import
 
 ```js
-// CommonJS — semua dalam satu baris
+// CommonJS
 const {
   makeWASocket, proto,
   makeBexxVoIP, sendScheduledMessage, replyStatus
 } = require('bexx')
 
-// WAProto saja
+// ESM
+import bexx, { makeWASocket, proto } from 'bexx'
+
+// WAProto only
 const { proto } = require('bexx/WAProto')
 ```
 
 ---
 
-## 1. Socket dasar
+## 1. Socket basics
 
 ```js
+const { state } = await bexx.useMultiFileAuthState('auth')
+
 const sock = makeWASocket({
   logger: pino({ level: 'silent' }),
- printQRInTerminal: false,
- auth: (await useMultiFileAuthState('auth')).state
+  printQRInTerminal: false,
+  auth: state
 })
 
-sock.ev.on('connection.update', ({ connection, lastDisconnect, isNewLogin, qr }) => {
- if (isNewLogin) console.log('pairing baru, socket restart')
- if (connection === 'open') console.log('connected')
-  if (status === 'close') {
- const banned = (lastDisconnect?.error?.output?.statusCode ?? 0) === 408
- if (!banned) console.log('bexx.stability auto-reconnects')
+sock.ev.on('connection.update', ({ connection, lastDisconnect, isNewLogin }) => {
+  if (isNewLogin) console.log('new pairing, socket restarted')
+  if (connection === 'open') console.log('connected')
+  if (connection === 'close') {
+    const banned = (lastDisconnect?.error?.output?.statusCode ?? 0) === 408
+    if (!banned) console.log('bexx.stability auto-reconnects')
   }
 })
 
@@ -55,172 +66,209 @@ sock.ev.on('messages.upsert', ({ messages, type }) => {
   for (const m of messages) console.log('in:', m.key.remoteJid, m.message?.conversation)
 })
 
-await sock.sendMessage('628xxx@s.whatsapp.net', { text: 'hai' })
+await sock.sendMessage('628xxx@s.whatsapp.net', { text: 'hi' })
 ```
 
-### Method inti socket (`makeWASocket` return)
+### Core socket methods
 
-| Method | Fungsi |
+| Method | Description |
 |---|---|
-| `sock.ev` | `EventEmitter` — semua event WA (lihat §3) |
-| `sock.ws` | WebSocket mentah (`sendRawMessage`, dll) |
-| `sock.authState` | `{ creds, keys }` — kredensial & sinyal |
-| `sock.signalRepository` | repo sinyal (LID mapping, dll) |
-| `sock.user` | getter — JID bot |
-| `sock.generateMessageTag()` | buat tag pesan unik |
-| `sock.query(node, timeoutMs?)` | query XMPP/USync mentah |
-| `sock.waitForMessage(id, timeoutMs?)` | tunggu ack suatu node |
-| `sock.sendNode(node)` | kirim stanza |
-| `sock.sendRawMessage(data)` | kirim buffer mentah |
-| `sock.sendWAMBuffer(buf)` | kirim WAM buffer |
-| `sock.executeUSyncQuery(query)` | query USync (kontak, chat, dll) |
-| `sock.onWhatsApp(...pn)` | cek nomor online/di WA |
-| `sock.onWhatsAppUsername(...un)` | cek username |
-| `sock.getUsernames(...jids)` | resolve JID → username |
-| `sock.requestPairingCode(pn, code?)` | pairing code |
-| `sock.logout(msg?)` | logout |
-| `sock.end(error?)` | tutup socket |
-| `sock.uploadPreKeys(n?)` | upload pre-key |
-| `sock.digestKeyBundle()` / `rotateSignedPreKey()` | kunci sinyal |
-| `sock.waitForSocketOpen()` / `waitForConnectionUpdate(cb)` | tunggu koneksi |
-| `sock.fetchAccountReachoutTimelock()` / `fetchNewChatMessageCap()` | limit akun |
-| `sock.registerSocketEndHandler(cb)` | hook saat socket berakhir |
-| `sock.onUnexpectedError(err, msg)` | tangani error tak terduga |
+| `sock.ev` | `EventEmitter` — all WA events |
+| `sock.ws` | Raw WebSocket (`sendRawMessage`, etc.) |
+| `sock.authState` | `{ creds, keys }` — credentials and signal |
+| `sock.signalRepository` | Signal repo (LID mapping, etc.) |
+| `sock.user` | getter — bot JID |
+| `sock.generateMessageTag()` | Unique message tag |
+| `sock.query(node, timeoutMs?)` | Raw XMPP/USync query |
+| `sock.waitForMessage(id, timeoutMs?)` | Wait for ack |
+| `sock.sendNode(node)` / `sendRawMessage(buf)` / `sendWAMBuffer(buf)` | Send stanza |
+| `sock.executeUSyncQuery(query)` | USync query |
+| `sock.onWhatsApp(...pn)` / `onWhatsAppUsername(...un)` | Presence / username check |
+| `sock.getUsernames(...jids)` | JID to username |
+| `sock.requestPairingCode(pn, code?)` | Pairing code |
+| `sock.logout(msg?)` / `sock.end(error?)` | Logout / close |
+| `sock.uploadPreKeys(n?)` | Upload pre-keys |
+| `sock.digestKeyBundle()` / `rotateSignedPreKey()` | Signal keys |
+| `sock.waitForSocketOpen()` / `waitForConnectionUpdate(cb)` | Wait for connection |
+| `sock.fetchAccountReachoutTimelock()` / `fetchNewChatMessageCap()` | Account limits |
+| `sock.registerSocketEndHandler(cb)` / `onUnexpectedError(err, msg)` | Hooks |
 
 ---
 
-## 2. Method per kelompok
+## 2. Method groups
 
-Semua method di bawah **sudah ada di object `sock`** (di-merge dari modul
-`Socket/*`). Contoh pemakaian: `sock.groupMetadata(jid)`.
+All methods below are **merged onto the socket object** (from `Socket/*` modules).
 
-### 2.1 Chat & profil & privacy (`Socket/chats.js`)
+### 2.1 Chat, profile, privacy (`Socket/chats.js`)
 
-| Method | Fungsi |
+| Method | Description |
 |---|---|
-| `sendMessage(jid, content, opts)` | kirim pesan apa pun |
-| `relayMessage(jid, protoMsg, opts)` | relay `proto.Message` yang sudah kamu build |
-| `upsertMessage(jid, msg, fromMe)` | paksa upsert pesan ke store |
-| `fetchPrivacySettings()` | ambil setting privacy |
-| `fetchBlocklist()` / `updateBlockStatus(jid, block)` | blocklist |
-| `fetchStatus(jid)` / `updateProfileStatus(status)` | status |
-| `updateProfileName(name)` / `updateProfilePicture(url)` / `removeProfilePicture()` | profil |
-| `profilePictureUrl(jid)` | URL foto profil |
-| `getUsername(jid)` / `setUsername(jid, u)` / `removeUsername(jid)` / `checkUsernameAvailability(u)` | username |
-| `setUsernamePin(jid, pin)` / `removeUsernamePin(jid)` | pin username |
-| `fetchDisappearingDuration(jid)` | mode disappear |
-| `sendPresenceUpdate(presence, jid, to)` / `presenceSubscribe(jid)` | presence |
-| `createCallLink(jid, opts)` | buat link panggilan |
-| `reportFlow(jid, opts)` | laporan (spam/overflow menu) |
-| `chatModify(jid, action)` | arsip/pin/mute chat |
-| `addOrEditContact(c)` / `removeContact(jid)` | kontak |
-| `addLabel(...)` / `addChatLabel` / `addMessageLabel` / `removeChatLabel` / `removeMessageLabel` | label |
-| `star(jid, msgId, star)` | bintang pesan |
-| `addOrEditQuickReply(text)` / `removeQuickReply(text)` | quick reply |
-| `cleanDirtyBits(type, ts?)` / `resyncAppState(collections, isInitial?)` | app-state sync |
-| `updateLastSeenPrivacy(v)` / `updateOnlinePrivacy(v)` / `updateProfilePicturePrivacy(v)` / `updateStatusPrivacy(v)` / `updateReadReceiptsPrivacy(v)` / `updateMessagesPrivacy(v)` / `updateCallPrivacy(v)` / `updateGroupsAddPrivacy(v)` / `updateDisableLinkPreviewsPrivacy(v)` / `updateDefaultDisappearingMode(v)` | granular privacy |
-| `getBotListV2()` | daftar bot |
+| `sendMessage(jid, content, opts)` | Send any message |
+| `relayMessage(jid, protoMsg, opts)` | Relay a pre-built `proto.Message` |
+| `upsertMessage(jid, msg, fromMe)` | Force upsert to store |
+| `fetchPrivacySettings()` / granular `update*Privacy(v)` | Privacy settings |
+| `fetchBlocklist()` / `updateBlockStatus(jid, block)` | Blocklist |
+| `fetchStatus(jid)` / `updateProfileStatus(status)` | Status |
+| `updateProfileName(name)` / `updateProfilePicture(url)` / `removeProfilePicture()` | Profile |
+| `profilePictureUrl(jid)` | PFP URL |
+| `getUsername()` / `setUsername(u)` / `removeUsername()` / `checkUsernameAvailability(u)` | Username |
+| `setUsernamePin(pin)` / `removeUsernamePin()` | Username PIN |
+| `fetchDisappearingDuration(jid)` | Disappearing mode |
+| `sendPresenceUpdate(presence, jid, to)` / `presenceSubscribe(jid)` | Presence |
+| `createCallLink(jid, opts)` | Call link |
+| `reportFlow(jid, opts)` | Spam / overflow report |
+| `chatModify(jid, action)` | Archive / pin / mute |
+| `addOrEditContact(c)` / `removeContact(jid)` | Contacts |
+| `addLabel(...)` / `addChatLabel` / `addMessageLabel` / `removeChatLabel` / `removeMessageLabel` | Labels |
+| `star(jid, msgId, star)` | Star message |
+| `addOrEditQuickReply(text)` / `removeQuickReply(text)` | Quick replies |
+| `cleanDirtyBits(type, ts?)` / `resyncAppState(collections, isInitial?)` | App-state sync |
+| `getBotListV2()` | Bot list |
 
-### 2.2 Grup (`Socket/groups.js`)
+### 2.2 Groups (`Socket/groups.js`)
 
-| Method | Fungsi |
+| Method | Description |
 |---|---|
-| `groupMetadata(jid)` | metadata grup |
-| `groupCreate(subject, participants)` | buat grup |
-| `groupLeave(jid)` / `groupInviteCode(jid)` / `groupRevokeInvite(jid)` | kelola |
-| `groupUpdateSubject(jid, s)` / `groupUpdateDescription(jid, d)` | ubah |
-| `groupParticipantsUpdate(jid, participants, action)` | add/remove/promote/demote |
-| `groupRequestParticipantsList(jid)` / `groupRequestParticipantsUpdate(jid, parts, action)` | approval mode |
-| `groupAcceptInvite(code)` / `groupAcceptInviteV4(jid, code, hash)` / `groupGetInviteInfo(jid)` / `groupRevokeInviteV4(jid, hash)` | invite v4 |
-| `groupJoinApprovalMode(jid, mode)` / `groupMemberAddMode(jid, mode)` | approval |
-| `groupToggleEphemeral(jid, ms)` / `groupSettingUpdate(jid, key, value)` | ephemeral & setting |
-| `groupFetchAllParticipating()` | semua grup bot |
-| `groupInviteMessage(jid, code, opts)` | isi pesan invite |
+| `groupMetadata(jid)` | Group metadata |
+| `groupCreate(subject, participants)` | Create group |
+| `groupLeave(jid)` / `groupInviteCode(jid)` / `groupRevokeInvite(jid)` | Manage |
+| `groupUpdateSubject(jid, s)` / `groupUpdateDescription(jid, d)` | Edit |
+| `groupParticipantsUpdate(jid, participants, action)` | Add / remove / promote / demote |
+| `groupRequestParticipantsList(jid)` / `groupRequestParticipantsUpdate(jid, parts, action)` | Approval |
+| `groupAcceptInvite(code)` / `groupAcceptInviteV4(jid, code, hash)` / `groupGetInviteInfo(jid)` / `groupRevokeInviteV4(jid, hash)` | Invite v4 |
+| `groupJoinApprovalMode(jid, mode)` / `groupMemberAddMode(jid, mode)` | Approval modes |
+| `groupToggleEphemeral(jid, ms)` / `groupSettingUpdate(jid, key, value)` | Ephemeral & settings |
+| `groupFetchAllParticipating()` | All bot groups |
+| `groupInviteMessage(jid, code, opts)` | Invite content |
 
-### 2.3 Komunitas (`Socket/communities.js`)
+### 2.3 Communities (`Socket/communities.js`)
 
-| Method | Fungsi |
+| Method | Description |
 |---|---|
-| `communityMetadata(jid)` / `communityCreate(subject, body)` / `communityLeave(jid)` | dasar |
-| `communityCreateGroup(subject, participants, parentJid)` | grup anak |
-| `communityLinkGroup(groupJid, communityJid)` / `communityUnlinkGroup(groupJid)` | link |
-| `communityFetchLinkedGroups(communityJid)` | grup terkait |
-| `communityParticipantsUpdate(jid, participants, action)` | anggota |
-| `communityRequestParticipantsList/Update(jid, ...)` / `communityAcceptInvite(V4)` / `communityGetInviteInfo(jid)` | approval & invite |
-| `communityRevokeInvite(V4)` / `communityJoinApprovalMode` / `communityMemberAddMode` | approval |
-| `communityToggleEphemeral(jid, ms)` / `communitySettingUpdate(jid, key, v)` / `communityUpdateSubject/Description` | setting |
-| `communityFetchAllParticipating()` | semua komunitas bot |
+| `communityMetadata(jid)` / `communityCreate(subject, body)` / `communityLeave(jid)` | Basics |
+| `communityCreateGroup(subject, participants, parentJid)` | Child group |
+| `communityLinkGroup(groupJid, communityJid)` / `communityUnlinkGroup(groupJid)` | Link |
+| `communityFetchLinkedGroups(communityJid)` | Linked groups |
+| `communityParticipantsUpdate(jid, participants, action)` | Members |
+| `communityRequestParticipantsList/Update` / `communityAcceptInvite(V4)` / `communityGetInviteInfo(jid)` | Approval & invite |
+| `communityRevokeInvite(V4)` / `communityJoinApprovalMode` / `communityMemberAddMode` | Approval |
+| `communityToggleEphemeral(jid, ms)` / `communitySettingUpdate(jid, key, v)` | Settings |
+| `communityFetchAllParticipating()` | All bot communities |
 
-### 2.4 Bisnis / katalog (`Socket/business.js`)
+### 2.4 Business / catalog (`Socket/business.js`)
 
-| Method | Fungsi |
+| Method | Description |
 |---|---|
-| `getBusinessProfile(jid)` / `updateBussinesProfile(data)` | profil bisnis |
-| `getCatalog(jid)` / `getCollections(jid)` | katalog & koleksi |
-| `productCreate(node)` / `productUpdate(jid, node)` / `productDelete(jid)` | produk |
-| `getOrderDetails(jid, orderId)` | detail order |
-| `updateCoverPhoto(photo)` / `removeCoverPhoto(id)` | foto sampul |
+| `getBusinessProfile(jid)` / `updateBussinesProfile(data)` | Business profile |
+| `getCatalog(jid)` / `getCollections(jid)` | Catalog & collections |
+| `productCreate(node)` / `productUpdate(jid, node)` / `productDelete(jid)` | Products |
+| `getOrderDetails(jid, orderId)` | Order details |
+| `updateCoverPhoto(photo)` / `removeCoverPhoto(id)` | Cover photo |
 
-### 2.5 Newsletter / Channel (`Socket/newsletter.js`)
+### 2.5 Newsletter / channel (`Socket/newsletter.js`)
 
-| Method | Fungsi |
+| Method | Description |
 |---|---|
-| `newsletterCreate(name, desc?)` | buat channel |
-| `newsletterUpdate(jid, updates)` | update metadata |
-| `newsletterUpdateName(jid, n)` / `newsletterUpdateDescription(jid, d)` / `newsletterUpdatePicture(jid, img)` / `newsletterRemovePicture(jid)` | field spesifik |
-| `newsletterMetadata('jid'\|'invite', key)` | ambil metadata |
-| `newsletterFollow(jid)` / `newsletterUnfollow(jid)` / `newsletterMute(jid)` / `newsletterUnmute(jid)` | follow & notifikasi |
-| `newsletterSubscribers(jid)` | daftar subscriber |
-| `newsletterFetchMessages(jid, opts)` / `newsletterReactMessage(jid, msgId, emoji)` | pesan & reaksi |
-| `newsletterDelete(jid)` / `newsletterChangeOwner(jid, newOwner)` / `newsletterDemote(jid)` / `newsletterAdminCount(jid)` | kepemilikan |
+| `newsletterCreate(name, desc?)` | Create channel |
+| `newsletterUpdate(jid, updates)` | Update metadata |
+| `newsletterUpdateName/Description/Picture/RemovePicture(jid, ...)` | Specific fields |
+| `newsletterMetadata('jid'\|'invite', key)` | Fetch metadata |
+| `newsletterFollow/Unfollow/Mute/Unmute(jid)` | Follow & notifications |
+| `newsletterSubscribers(jid)` | Subscriber list |
+| `newsletterFetchMessages(jid, opts)` / `newsletterReactMessage(jid, msgId, emoji)` | Messages & reactions |
+| `newsletterDelete(jid)` / `newsletterChangeOwner(jid, newOwner)` / `newsletterDemote(jid)` / `newsletterAdminCount(jid)` | Ownership |
 
-### 2.6 Terima pesan (`Socket/messages-recv.js`)
+### 2.6 Receive (`Socket/messages-recv.js`)
 
-| Method | Fungsi |
+| Method | Description |
 |---|---|
-| `downloadMediaMessage(msg)` | download media |
-| `getFullMessage(msg)` | resolve semua ref (reply, quoted, dll) |
-| `getMessage(msgId, opts)` | ambil pesan dari store |
+| `downloadMediaMessage(msg)` | Download media |
+| `getFullMessage(msg)` | Resolve all refs (reply, quoted, etc.) |
+| `getMessage(msgId, opts)` | Fetch from store |
+
+### 2.7 Spam report (`Socket/spam-report.js`)
+
+| Method | Description |
+|---|---|
+| `reportSpam(jid, opts)` | Report user / group with message context |
+| `reportContact(jid, messageKeys)` | Report contact |
+| `reportGroup(jid, messageKeys)` | Report group + auto-leave |
+| `reportUser(jid, reason)` | Report user with reason code |
+| `reportMessage(jid, messageId, reason, participantJid?)` | Report specific message |
+| `reportAndBlockUser(jid, reason, opts)` | Multi-attempt report |
+| `getStoredReportingInfo(jid, max?)` | Stored reporting tags |
+| `clearStoredReportingInfo(jid)` | Clear stored tags |
+
+### 2.8 Username (`Socket/username.js`)
+
+| Method | Description |
+|---|---|
+| `checkUsername(username, includeSuggestions?, sessionId?)` | Check availability |
+| `setUsername(username, opts?)` | Set username |
+| `checkAndSetUsername(username)` | Check then set |
+| `deleteUsername()` | Delete username |
+| `getMyUsername()` | Get current username |
+| `getUsernameRecommendations(source?)` | Get suggestions |
+| `setUsernamePin(pin)` | Set / remove PIN |
+| `findUserByUsername(username, pin?)` | Find user by username |
+| `fetchContactUsernames(...jids)` | Fetch contact usernames |
+| `checkUsernameMulti(usernames)` | Batch check |
+
+### 2.9 Registration (`Socket/registration.js`)
+
+| Method | Description |
+|---|---|
+| `register(code)` | Complete mobile registration |
+| `requestRegistrationCode(opts?)` | Request SMS / voice code |
+| `getBanDetails(appealToken)` | Query BAN appeal status (GraphQL) |
+
+### 2.10 Hydra dispatcher (`Socket/hydra.js`)
+
+| Method | Description |
+|---|---|
+| `sock.hydra.detectType(content)` | Detect message type from content object |
+| `sock.hydra.handle(content, jid, quoted?)` | Auto-dispatch to carousel / sticker-pack / payment / product handler |
+| `sock.hydra.handleCarousel(content, jid, quoted?)` | Build & send carousel |
+| `sock.hydra.handleStickerPack(stickerPack, jid, quoted?)` | Build & send sticker pack |
+| `sock.hydra.handlePayment(content, quoted?)` | Build payment request proto |
+| `sock.hydra.handleProduct(content, jid, quoted?)` | Build product card proto |
+| `sock.hydra.handleStatusWhatsApp(content, jids?)` | Send status with mentions |
 
 ---
 
-## 3. Event (`sock.ev.on`)
+## 3. Events (`sock.ev.on`)
 
 | Event | Payload |
 |---|---|
-| `connection.update` | `{ connection: 'open'|'close'|'connecting', lastDisconnect?, isNewLogin?, qr? }` |
-| `pairing.success` | `{ method: 'code'|'qr', me, registered }` - pairing HP baru sukses |
+| `connection.update` | `{ connection: 'open'\|'close'\|'connecting', lastDisconnect?, isNewLogin?, qr? }` |
+| `pairing.success` | `{ method: 'code'\|'qr', me, registered }` |
 | `creds.update` | `{ myAppStateKeyId, noiseKey, ... }` |
 | `messages.upsert` | `{ messages, type: 'notify'\|'append'\|'history'\|'unknown' }` |
 | `messages.update` | `{ updates, type }` |
 | `messages.delete` | `{ deletes, type }` |
 | `messages.reaction` | `{ reactions }` |
-| `messages.retry` | retry info |
-| `chats.upsert` / `chats.update` / `chats.delete` | perubahan chat |
-| `groups.upsert` / `groups.update` | grup |
-| `contacts.upsert` / `contacts.update` | kontak |
+| `messages.retry` | Retry info |
+| `chats.upsert` / `chats.update` / `chats.delete` | Chat changes |
+| `groups.upsert` / `groups.update` | Groups |
+| `contacts.upsert` / `contacts.update` | Contacts |
 | `presence.update` | `{ presences }` |
-| `call` | data panggilan |
-| `newsletter` / `newsletter.reaction` / `newsletter.view` | channel |
-| `app.state` / `app-state-v1` | app-state sync |
-| `keys` | kunci media |
-| `protocol.message` / `protocol.action` | protocol message |
-
-> Lihat `lib/cjs/Types/State.js` untuk definisi lengkap payload.
+| `call` | Call data |
+| `newsletter` / `newsletter.reaction` / `newsletter.view` | Channel |
+| `app.state` / `app-state-v1` | App-state sync |
+| `keys` | Media keys |
+| `protocol.message` / `protocol.action` | Protocol messages |
 
 ---
 
-## 4. Kirim pesan — semua keluarga tombol/interaktif
+## 4. Sending messages
 
-`sendMessage(jid, content)` menerima object `proto.Message` atau shorthand.
-Untuk payload yang belum punya shorthand, build `proto.Message` lalu
-`relayMessage()`.
+`sendMessage(jid, content)` accepts a `proto.Message` object or shorthand.
 
-### 4.1 Shorthand `content` untuk `sendMessage`
+### 4.1 Shorthand `content` fields
 
-| Field | Contoh |
+| Field | Example |
 |---|---|
-| `text` | `{ text: 'halo' }` |
+| `text` | `{ text: 'hello' }` |
 | `image` / `imageMessage` | `{ url, caption?, mentions?, jpegThumbnail? }` |
 | `video` / `videoMessage` | `{ url, caption?, gifPlayback?, mentions? }` |
 | `audio` / `audioMessage` | `{ url, ptt?, seconds? }` |
@@ -234,484 +282,155 @@ Untuk payload yang belum punya shorthand, build `proto.Message` lalu
 | `product` | `{ product: {...} }` |
 | `invite` | `{ code, groupJid? }` |
 | `forward` | `{ message, ... }` |
-| `template` / `buttons` / `list` / `carousel` | object sesuai schema di bawah |
-| `status` | kirim ke status: `sock.sendMessage('status@broadcast', {...})` |
+| `template` / `buttons` / `list` / `carousel` | Object per schema |
+| `status` | `sock.sendMessage('status@broadcast', {...})` |
 
-### 4.2 Keluarga `ButtonsMessage` (tombol teks)
-
-```js
-await sock.sendMessage(jid, {
-  buttonsMessage: {
-    text: 'Pilih',
-    footer: 'footer',
-    buttons: [
-      { buttonText: 'Ya', buttonId: 'yes', type: 'response' },
-      { buttonText: 'Buka', buttonId: 'https://x.co', type: 'url' },
-      { buttonText: 'Telepon', buttonId: '628xxx', type: 'phone' }
-    ]
-  }
-})
-```
-
-### 4.3 Keluarga `ListMessage` (list menu)
+### 4.2 OOP message builders
 
 ```js
-await sock.sendMessage(jid, {
-  listMessage: {
-    title: 'Pilih',
-    description: '',
-    singleSelect: {
-      options: [
-        { rowId: '1', title: 'Opsi 1', description: '' },
-        { rowId: '2', title: 'Opsi 2', description: '' }
-      ],
-      button: { text: 'Kirim', id: 'submit' }
-    }
-  }
-})
+const { AIRich, Carousel, Button } = require('bexx')
+
+const rich = new AIRich(sock)
+rich.addText('Here is your report:')
+   .addTable('Results', ['Name', 'Score'], [['Alice', 95], ['Bob', 87]])
+   .addCode('const x = 42', 'javascript')
+await rich.send(jid)
+
+const carousel = new Carousel(sock)
+carousel.addCard({ imageUrl: 'https://...', bodyText: 'Card 1' })
+       .addCard({ imageUrl: 'https://...', bodyText: 'Card 2' })
+await carousel.send(jid)
 ```
 
-### 4.4 Keluarga `TemplateMessage` (tombol hydrated)
+### 4.3 Message composer helpers
 
 ```js
-await sock.sendMessage(jid, {
-  templateMessage: {
-    hydratedTemplate: {
-      content: { text: 'Pesan' },
-      buttons: [
-        { type: 'reply', reply: { id: '1', text: 'Tombol 1' } },
-        { type: 'url', url: { text: 'Buka', url: 'https://x.co' } },
-        { type: 'call', call: { text: 'Telepon', phoneNumber: '628xxx' } }
-      ],
-      footer: ''
-    }
-  }
-})
+const { generateTableContent, generateCodeBlockContent, generateLatexContent } = require('bexx')
+
+await sock.sendMessage(jid, generateTableContent('Q4 Results', ['Region', 'Revenue'], [['APAC', '$2.1M'], ['EMEA', '$1.8M']]))
+await sock.sendMessage(jid, generateCodeBlockContent('console.log(1)', undefined, { language: 'python', title: 'Example' }))
 ```
-
-### 4.5 `CarouselMessage`
-
-```js
-await sock.sendMessage(jid, {
-  carouselMessage: {
-    carousel: { cards: [ { /* InteractiveMessage */ }, { /* ... */ } ] },
-    message: 'swipe'
-  }
-})
-```
-
-### 4.6 `BloksWidget` / A2UI (fitur distribusi)
-
-```js
-const a2ui = {
-  catalogId: 'https://a2ui.org/specification/v0_9/catalogs/basic/catalog.json',
-  components: [
-    { id: 'h', component: 'Text', text: 'Halo Bexx', variant: 'body' }
-  ]
-}
-await sock.sendMessage(jid, {
-  interactiveMessage: {
-    body: { text: 'widget' },
-    bloksWidget: { data: JSON.stringify(a2ui), type: 'im_a2ui' }
-  }
-})
-```
-
-### 4.7 Raw WAProto (kontrol penuh)
-
-```js
-const { proto } = require('bexx/WAProto')
-const msg = new proto.Message()
-msg.conversation = 'halo lewat WAProto'
-await sock.relayMessage(jid, msg, { msgId: sock.generateMessageTag() })
-```
-
-> `proto` punya **256 top-level message** termasuk `Bot*` (50+), `AI*` (30+),
-> `EventInviteMessage`, `SplitPaymentMessage`, `MusicMessage`,
-> `ScheduledCallCreation/EditMessage`, `GroupMembershipForm*`.
 
 ---
 
-## 5. VoIP — two-way (`BexxVoIPClient`)
-
-Wrapper `whatsapp-rust-bridge` + WASM. Bisa **menelepon** dan **mengendalikan**
-panggilan (menerima/menolak/mute/camera).
+## 5. Rich / GenAI messages
 
 ```js
-const voip = await makeBexxVoIP(sock, { debug: true })
+const { buildBotRichResponse, normalizeBotCapabilities, replayPlanning } = require('bexx')
 
-const call = await voip.call('628xxx@s.whatsapp.net', {
-  video: true, playlist: ['./intro.mp3'], durationMs: 120000
-})
-call.on('connected', () => console.log('connected'))
-call.on('audio', pcm => { /* pcm lawan bicara */ })
-call.on('ended', reason => console.log('ended:', reason))
+await sock.sendMessage(jid, buildBotRichResponse({
+  text: 'Processing your request...',
+  capabilities: ['PROGRESS_INDICATOR', 'AGENTIC_PLANNING']
+}))
 
-voip.toggleMic(false)     // mute
-voip.toggleCamera(true)   // on cam / screen
-voip.acceptCall()         // terima masuk
-voip.rejectCall()         // tolak / akhiri
-voip.hangUp()             // alias rejectCall
-voip.on('callstate', ({ state, name }) => console.log('call:', name))
+await replayPlanning(sock, jid, [
+  { title: 'Searching', status: 0 },
+  { title: 'Analyzing', status: 0 }
+], { text: 'Done! Here is the result.' })
 ```
-
-| Method / event | Efek |
-|---|---|
-| `call(jid, opts)` | mulai panggilan (audio/video, playlist, duration) |
-| `callGroup(jid, opts)` | panggilan grup |
-| `joinGroupCall(invite, opts)` | gabung panggilan grup berjalan |
-| `acceptCall(micOn?)` | terima panggilan masuk |
-| `rejectCall()` | tolak / akhiri |
-| `hangUp()` | alias `rejectCall()` |
-| `toggleMic(on)` | mute / unmute |
-| `toggleCamera(on)` | on / off camera (screen share) |
-| `disconnect()` | hancurkan client + feeder |
-| `resetCallState()` | reset state |
-| `call.on('ringing'\|'connected'\|'ended'\|'idle'\|'audio'\|'videotrack')` | event panggilan |
-| `voip.on('callstate', ({state,name}))` | state mesin (Idle/Calling/Active/…) |
-
-`CallState`: `Idle(0) Calling(1) PreacceptReceived(2) ReceivedCall(3) AcceptSent(4)
-AcceptReceived(5) Active(6) ActiveElsewhere(7) Ending(13)`.
-
-> Alias lama `LevviVoIPClient` / `createLevviVoIP` masih tersedia (backward compat).
 
 ---
 
-## 6. Helper baru — scheduled message & status reply
+## 6. Engines
 
-Ditambah di `lib/cjs/Utils/bexx-extras.js`, di-export dari `require('bexx')`.
-
-### 6.1 Scheduled message
-
-```js
-const { sendScheduledMessage, makeScheduledSend } = require('bexx')
-
-// satu kali
-const meta = await sendScheduledMessage(sock, '628xxx@s.whatsapp.net', {
-  text: 'Ingatkan: meeting jam 9'
-}, { delaySeconds: 3600 })
-// meta = { scheduledAtMs, tag, revealKeyId, revealKey, delaySeconds, ack }
-
-// closure
-const scheduled = makeScheduledSend(sock)
-await scheduled('628xxx@s.whatsapp.net', { text: 'reminder' }, { delaySeconds: 600 })
-```
-
-`delaySeconds` minimum **60 detik** (WA enforce). Payload pakai
-`proto.Message.ScheduledCallCreationMessage` + reveal key AES-256-GCM
-(lihat `Utils/scheduled-message.js`).
-
-### 6.2 Status reply
-
-```js
-const { replyStatus, makeStatusReply } = require('bexx')
-
-await replyStatus(sock, '628xxx@s.whatsapp.net', 'makasih sudah reply status')
-
-const reply = makeStatusReply(sock)
-await reply('628xxx@s.whatsapp.net', 'text', {
-  quotedMsgId: 'msgId',
-  mentionJid: '628xxx@s.whatsapp.net'
-})
-```
-
-Pakai `proto.Message.StatusQuotedMessage`.
-
----
-
-## 7. WAProto langsung
-
-```js
-const { proto } = require('bexx/WAProto')
-console.log(Object.keys(proto.Message).slice(0, 10)) // 'conversation','imageMessage',...
-```
-
-- Runtime: **protobufjs 8.8.x** (jangan turun ke 7).
-- File: `lib/WAProto/index.cjs` (15 MB, WASM + binary + generated JS).
-- 256 top-level message, termasuk `Bot*`, `AI*`, `Event*`, `GroupMembershipForm*`.
-
----
-
-## 8. Util lain yang tersedia (di-export dari `require('bexx')`)
-
-| Modul | Fungsi |
-|---|---|
-| `Utils/messages.js` | `downloadMediaMessage`, `extractMessageContent`, `generateWAMessage(FromContent)`, `getContentType`, `normalizeMessageContent`, `prepareWAMessageMedia`, `generateForwardMessageContent`, `extractUrlFromText`, dll |
-| `Utils/rich-message.js` | `generateRichMessage` (AI rich response) |
-| `Utils/modern-messages.js` | `prepareModernMessageContent`, `makeStatusMentionMessage`, `makeGroupStatusAttribution` |
-| `Utils/scheduled-message.js` | `encodeScheduledMessage`, `decodeScheduledMessage`, `encryptWithRevealKey`, `buildConditionalRevealMessage` |
-| `Utils/status-stickers.js` | `readStickers`, `messageSticker`, `buildMusicMessage`, `MusicMessageStyle` |
-| `Utils/newsletter-status.js` | `makeNewsletterStatusFetcher`, `parseNewsletterStatusesResponse` |
-| `Utils/username.js` | `validateUsername`, `displayUsername`, `stripUsernamePrefix`, `isUsernamePin` |
-| `Utils/chat-utils.js` | `getBusinessMetadata`, `getNewsletterMetadata`, `toJid`, dll |
-| `Utils/process-message.js` | `processMessage` |
-| `Utils/link-preview.js` | `generateLinkPreview` |
-| `Utils/crypto.js` | `encryptMessage`, `decryptMessage`, `hkdf` |
-| `Utils/history.js` | `makeHistorySyncStore` |
-| `Utils/event-buffer.js` | buffering event |
-| `Types/*` | `Wid`, `Jid`, `Message`, `Call`, `ReportType`, `QueryIds`, `SyncState` |
-| `Defaults/*` | `DEFAULTS`, `TimeMs`, `DICT_VERSION`, `WA_DEFAULT_EPHEMERAL` |
-| `WABinary/*` | `getBinaryNodeChild`, `getBinaryNodeChildren`, `encodeBinaryNode`, `S_WHATSAPP_NET` |
-| `WAUSync/*` | `USyncQuery`, protocol kontak/chat/LID |
-| `Store/*` | `makeInMemoryStore` |
-
-> Untuk daftar lengkap export tiap modul, jalankan:
-> `node -e "Object.keys(require('bexx')).sort().forEach(k=>console.log(k))"`.
-
----
-
-## 9. bexx Engines (queue / cache / media / scheduler / manager)
-
-bexx adds native engines attached to `sock` (not just `sendMessage` wrappers).
-All are opt-in via config and tested in `test/engines.test.js`.
-
-```js
-const { makeWASocket } = require('bexx')
-const sock = makeWASocket({
-  queue:    { concurrency: 4, ratePerSecond: 10, maxRetries: 4 },
-  messages: { max: 5000, dedup: true },
-  media:    { logger },
-  schedule: { file: './jobs.json' },
- stability: { heartbeatIntervalMs: 30000, maxRetries: 8 }
-})
-```
-
-### 9.1 `sock.queue` — priority message queue + retry
-```js
-await sock.queue.send(jid, { text: 'hi' }, { msgId, priority: 1 }) // 1=high
-sock.queue.pause()            // stop sending
-sock.queue.resume()           // resume (auto-resumes on reconnect)
-sock.queue.abort(msgId)       // cancel a queued message
-sock.queue.drain()            // wait until empty
-sock.queue.metrics()          // { submitted, sent, failed, retried, dropped, ... }
-// events: submit | sent | error | retry | abort | pause | resume | connection
-```
-Connection-aware: auto-pauses on socket `close`, auto-resumes on `open`.
-Exponential backoff with jitter on connection errors (408/401/close).
-Duplicate `msgId` sends are de-duplicated.
-
-### 9.2 `sock.messages` — LRU cache + dedup
-```js
-sock.messages.set(msgId, msg, jid)
-sock.messages.get(msgId, jid)
-sock.messages.has(msgId, jid)
-sock.messages.isDuplicate(msgId)   // true if already seen
-sock.messages.metrics()
-```
-Inbound `messages.upsert` that were already seen get flagged `m._bexxDuplicate = true`
-so your handler can skip re-processing. Bounded by `max` (no memory leak).
-
-### 9.3 `sock.media` — smart media send
-```js
-// auto-detect source (Buffer | stream | file path | URL)
-// MIME otomatis via modul `mime-types` (bukan tabel manual)
-await sock.media.send(jid, '/path/to/video.mp4', { caption: 'vid' })
-await sock.media.send(jid, { buffer: png, filename: 'a.png' })
-await sock.media.send(jid, 'https://x.co/pic.jpg')
-// image->imageMessage, video->videoMessage, audio->audioMessage,
-// pdf/zip/...->documentMessage, webp->stickerMessage
-```
-MIME detection memakai modul standard `mime-types` (sudah jadi dependency),
-bukan tabel hardcode — semua ekstensi dikenal otomatis.
-
-### 9.4 `sock.stability` — connection watchdog (prioritas utama)
-```js
-sock.stability.health()
-// { up, lastSeenAt, uptimeMs, retries, maxRetries, reconnecting, staleMs }
-sock.stability.on('healthy', () => {})   // socket sehat lagi
-sock.stability.on('unhealthy', () => {}) // socket mati
-sock.stability.on('reconnect', () => {}) // barusan reconnect
-```
-Stability engine:
-- **Auto-reconnect** dengan exponential backoff + jitter (anti thundering herd)
-- **Heartbeat / keepalive** — deteksi socket "hanging", force-reconnect
-- **Graceful degradation** — pause `sock.queue` otomatis saat unhealthy,
-  resume saat sehat (pesan nggak masuk ke socket mati)
-- **Banned detection** — status 408 tidak di-retry
-- Monitor health via `sock.stability.health()`
-
-### 9.5 `sock.schedule` — persistent scheduler (restart-safe)
-```js
-sock.schedule.add(jid, { text: 'reminder' }, { dueAt: Date.now() + 3600_000 })
-sock.schedule.list()
-sock.schedule.cancel(id)
-sock.schedule.size
-// jobs persist ke JSON file; pending jobs retry saat reconnect / setelah restart
-```
-
-### 9.6 `BaileysManager` — multi-session, satu process
-```js
-const { BaileysManager } = require('bexx')
-const mgr = new BaileysManager(makeWASocket, { authDir: '.bexx-sessions' })
-await mgr.create('account1')   // isolated auth per session
-await mgr.create('account2')
-console.log(mgr.states())      // { account1: 'open', account2: 'open' }
-await mgr.closeAll()
-```
-Auto-reconnect dengan backoff, isolasi error per session.
-
-> Tidak diimplementasikan: **Message Transaction Engine** (rollback/idempotency) —
-> sengaja skip (YAGNI), karena pesan WA sudah terkirim tidak bisa di-rollback.
-
----
-
-## 11. Catatan distribusi
-
-- **Depen VoIP**: `whatsapp-rust-bridge@0.5.5` (WASM engine). Kalau WA mengubah
-  format, rebuild WASM + selaraskan WAProto.
-- **libsignal**: `^6.0.0` (track upstream).
-- **Node** ≥ 20.
-- Peer optional: `sharp`, `jimp`, `audio-decode`.
-- `require('bexx')` memuat bundle WAProto 15 MB — normal. Untuk import ringan
-  pakai `require('bexx/WAProto')` saja.
-
-## 11b. Bexx engines — extension layer
-
-Di luar API native Baileys, bexx menempel engine production di socket.
-Semua **additive**: `sendMessage` lama tetap jalan. Detail + contoh di
-`BEXX.md` dan di `test/engines.test.js` (self-test, `npm test`).
-
-| Engine | API | Fungsi |
+| Engine | Access | Description |
 |---|---|---|
-| Queue + Retry | `sock.queue` | kirim dgn prioritas, retry/backoff, pause/resume |
-| Cache + Dedup | `sock.messages` | cache TTL/LRU + deteksi duplikat |
-| Media | `sock.media` | deteksi source+MIME+type, upload via pipeline socket |
-| Scheduler | `sock.schedule` | kirim terjadwal, persist ke disk (atomic) |
-| Stability | `sock.stability` | auto-reconnect + heartbeat + degradasi graceful |
-| **Inspector** | `sock.inspector` | capture protocol, redaction, diff |
-| **Doctor** | `sock.doctor` | diagnose session, repair aman saja |
-| **Harness** | `createBaileysTestHarness()` | record/replay deterministik + sim network |
-| **Rich / GenAI** | `sock.rich` | builder + preset card rich (text, gambar, kode, tombol, pills, produk, reels) |
-| **Audio Sticker** | `sock.audioSticker` | gabung WebP + audio jadi "sound sticker" (WA render native) |
-| **View-Once** | `sock.viewOnce` | baca & ulang kirim media sekali lihat (image/video/audio/sticker/doc/text) |
-| VoIP | `makeBexxVoIP(sock)` | relay call (WebRTC) |
+| Queue | `sock.queue` | Prioritized send queue with retries, dedup, backoff |
+| Cache | `sock.cache` | LRU message dedup cache |
+| Media | `sock.media` | Source + MIME detection, upload pipeline |
+| Scheduler | `sock.schedule` | Scheduled sends, disk-persisted |
+| Stability | `sock.stability` | Auto-reconnect + heartbeat + graceful degradation |
+| Inspector | `sock.inspector` | Protocol capture with redaction |
+| Doctor | `sock.doctor` | Session diagnostics (safe-refusal) |
+| Harness | `createBaileysTestHarness()` | Record/replay + network simulation |
+| Rich / GenAI | `sock.rich` | Builder + preset card rich messages |
+| Audio Sticker | `sock.audioSticker` | WebP + audio "sound sticker" |
+| View-Once | `sock.viewOnce` | Read & re-send view-once media |
+| Stealth Guard | `sock.stealth` | Anti-detection: per-sender failure tracking, circuit breaker |
+| Protocol | `sock.protocol` | Protocol node find / depth / clone / diff / guard |
+| Trace | `sock.trace` | Auto-send / auto-receive / timeline / metrics |
+| Diagnostics | `sock.diagnostics` | Snapshot / capabilities / report |
+
+---
+
+## 7. VoIP
 
 ```js
-const bexx = require('bexx')
+const { makeBexxVoIP } = require('bexx')
+
+const voip = await makeBexxVoIP(sock)
+await voip.acceptCall(callKey)
+await voip.sendAudio(callKey, pcmBuffer)
+await voip.hangup(callKey)
+```
+
+---
+
+## 8. Session store
+
+### Multi-file (default)
+
+```js
+const { state, saveCreds } = await bexx.useMultiFileAuthState('./auth')
 const sock = bexx.makeWASocket({ auth: state, printQRInTerminal: false })
-
-await sock.queue.send(jid, { text: 'hi' }, { retries: 5 })
-sock.inspector.enable()                    // capture protocol (redacted)
-const d = await sock.doctor.check()        // HEALTHY | ... | REAUTH_REQUIRED
-
-await sock.rich.send(sock, jid, sock.rich.presets.hello()) // card rich cakep
-const st = await sock.audioSticker.send(jid, { sticker: 'a.webp', audio: 'b.ogg' })
-
-const t = bexx.createBaileysTestHarness()  // offline, deterministic
 ```
 
-`sock.doctor` tidak pernah menghapus auth dir — kalau repair tidak aman,
-ia melaporkan `SESSION_REAUTH_REQUIRED` dan berhenti.
-
-## 11c. `sock.viewOnce` — baca & re-kirim media "sekali lihat"
-
-Engine ini capture raw proto snapshot payload **view-once** (image /
-video / audio / sticker / document / teks) di waktu
-`proto.Message.decode` — sebelum Baileys buang kunci dekripsinya —
-lalu re-kirim sebagai pesan normal.
-
-**Cara pakai (di handler `messages.upsert`):**
+### Compact encrypted (`useRoseDBAuthState`)
 
 ```js
-sock.ev.on('messages.upsert', async ({ messages }) => {
-for (const m of messages) {
-// user balas pesan view-once dengan /rvo (atau trigger bot-mu)
-if (m.quoted && isViewOnceTrigger(m)) {
-const r = await sock.viewOnce.read(m);
-if (r.ok) {
-// r.mode: 'media' | 'text' | 'relay' | 'thumbnail-fallback'
-// r.result: ack sendMessage (punya .key.id)
-} else {
-await sock.sendMessage(m.chat, { text: `rvo: ${r.error} — ${r.hint}` });
-}
-}
-}
-});
-```
-
-**API:**
-
-| Method | Fungsi |
-|---|---|
-| `sock.viewOnce.read(quotedMsg, { mode })` | baca + re-kirim. `mode`: `'auto'` (default, coba media → teks → thumbnail) · `'media'` (memaksa media) · `'text'` (memaksa teks/relay) |
-| `sock.viewOnce.before(msg)` | record manual ke raw store (untuk bot yang proses pesan di luar `messages.upsert`) |
-| `sock.viewOnce.attach()` | idempotent socket re-bind (dipanggil otomatis di `makeWASocket`) |
-| `sock.viewOnce.metrics()` | `{ messageStore, hashStore, thumbStore, recentList, boundSockets }` |
-
-**Error codes** (dikembalikan sebagai `{ ok: false, error, hint }`):
-
-- `NO_QUOTED_MESSAGE` — argumen `read()` kosong / undefined
-- `EMPTY_VIEW_ONCE_PAYLOAD` — payload view-once kosong, minta user kirim lagi
-- `NOT_VIEW_ONCE` — pesan yang di-quote bukan view-once
-- `UNABLE_TO_READ_VIEW_ONCE` — semua kandidat gagal dekrip (media kedaluwarsa / belum terekam)
-
-**Catatan:**
-
-- Store global (LRU `__rvoMessageStore` 3000, `__rvoHashStore` by
- `fileSha256`, `__rvoThumbStore` by thumb-hash, `__rvoRecentList`
- ring 400) **survive socket rebuild** via stability engine — jadi
- reconnect nggak bikin bot lupa pesan view-once yang udah di-record.
-- Patch `proto.ClientPayload.encode` + `proto.Message.decode`
- **satu kali per process** (flag `__rvoPatched` / `__rvoDecodePatched`),
- listeners per socket di-WeakSet (idempotent).
-- Engine ini **additive** — semua API Baileys lama tetap jalan.
-- Jangan spam: WA ToS terikat.
-
-## 11d. `useRoseDBAuthState` — compact encrypted session store
-
-Bexx ships a **single-file, encrypted, auto-pruned** session database as a
-drop-in replacement for `useMultiFileAuthState`:
-
-```js
-const bexx = require('bexx')
 const { state, saveCreds, security } = await bexx.useRoseDBAuthState({
   sessionId: 'bot1',
   ownerId: 'me',
-  file: './sessions/bot1.rdb', // one file, ~3 MB vs ~15 MB multi-file
-  encryptionKey: 'my-passphrase', // scrypt -> AES-256-GCM
-  maxPreKeys: 100,               // auto-prune to newest 100
-  autoCompact: true             // truncate on startup if > 3 MB
+  file: './sessions/bot1.rdb',
+  encryptionKey: 'my-passphrase',
+  maxPreKeys: 100,
+  autoCompact: true
 })
-const sock = bexx.makeWASocket({
-  auth: state,
-  logger: pino({ level: 'silent' }),
-  printQRInTerminal: false
-})
-// call saveCreds() after every meaningful event (pairing, new key, etc.)
 
-// Security surface
 const stats = await security.stats()
-// { totalKeys, preKeys, sessions, senderKeys, appStateSyncKeys, fileBytes, locked, lockPath }
-await security.backup('./backup.enc')        // AES-256-GCM encrypted snapshot
-await security.restore('./backup.enc')
+await security.backup('./backup.enc')
 await security.rotateKey('new-passphrase')
-await security.prune(50)                     // drop oldest pre-keys beyond 50
-await security.checkpoint()                  // force flush
-await security.close()                       // release process lock
+await security.close()
 ```
 
-**Properties:**
+Properties: single file, AES-256-GCM encrypted at rest, auto-prune pre-keys, auto-compact, process lock, atomic writes, zero external dependencies.
 
-- **Single file** — no per-key JSON files, no auth/ dir to sync.
-- **Encrypted at rest** — AES-256-GCM, key derived via `scrypt` from a
- passphrase (or a raw 32-byte Buffer).
-- **Auto-prune** — pre-keys are capped to the newest `maxPreKeys`
- (default 100). Older ones are dropped on open.
-- **Auto-compact** — if the file exceeds `compactThresholdBytes`
- (default 3 MB), it is re-flushed to its live size on open.
-- **Process lock** — a `.<sessionId>.lock` file (0o600) prevents two
- processes from owning the same session. Stale locks (dead PID or > 5 min)
- are auto-reclaimed.
-- **Atomic writes** — every flush goes to a `.tmp.<pid>` file, fsync,
- then `rename` over the target. No corruption on crash.
-- **No external deps** — pure `node:crypto` + `node:fs`, so bexx stays
- portable on Termux / VPS / Pterodactyl.
+---
 
-`state` is drop-in compatible with `useMultiFileAuthState` (same
-`{ creds, keys }` shape, same `keys.get/set/delete` signatures).
+## 9. Utils
 
-## 12. Repo & lisensi
+| Export | Description |
+|---|---|
+| `shouldSendCsToken(jid)` / `generateCsToken(args)` | Conditional send token per recipient |
+| `decodeConsumerApplication(buffer)` | Decode newsletter / channel content proto |
+| `captureEventStream(ev, filename)` / `readAndEmitEventStream(filename)` | Record & replay event stream |
+| `tokenizeCode(code, lang)` / `toUnified(submessages)` | Code highlight + unified response builder |
+| `makeHumanizer(sock, config)` | Anti-detection typing delay before `sendMessage` |
+| `makeJidResolver(sock, opts)` | LID to PN resolver with LRU cache + inflight dedup |
+| `LRUMap` | LRU map with optional TTL |
+| `makeStickerPack(stickers, opts)` | Build sticker pack message |
+| `makeStickerPack`, `SplitPaymentStatus`, `money()`, `parsePayment()` | Payment & sticker helpers |
+| `SPAM_FLOWS`, `REPORT_REASON_CODES` | Report constants |
+| `PRIVACY_MEX_IDS`, `USERNAME_QUERY_IDS` | Mex query ID constants |
+| `MOBILE_TOKEN`, `MOBILE_REGISTRATION_ENDPOINT`, `GRAPHQL_ENDPOINT` | Registration / BAN constants |
+
+---
+
+## 10. Error handling
+
+```js
+sock.ev.on('connection.update', ({ lastDisconnect }) => {
+  const reason = bexx.DisconnectReason[lastDisconnect?.error?.output?.statusCode]
+  if (reason === 'loggedOut') {
+    // handle re-auth
+  }
+})
+```
+
+---
+
+## 11. License
 
 - GitHub: https://github.com/ZeroXinvictus/bexx
-- Lisensi: MIT
-- Berbasis: `WhiskeySockets/Baileys` 7.0.0-rc14
+- License: MIT
+- Based on: `WhiskeySockets/Baileys` 7.0.0-rc14
