@@ -1,242 +1,162 @@
 # bexx
 
-WhatsApp Web API for Node.js. Fork of `WhiskeySockets/Baileys` v7.0.0-rc14 with:
-
-- **CommonJS + ESM dual package**
-- Direct **WAProto** access (256 top-level messages, 40+ `Bot*`, 30+ `AI*`)
-- **VoIP two-way** call relay (`BexxVoIPClient`)
-- **17 engine modules** (queue, cache, media, scheduler, inspector, doctor, harness, rich, audio-sticker, view-once, stealth, stability, protocol, trace, diagnostics, message-builder)
-- **Spam report**, **username**, **registration**, **hydra** message dispatch
-- **OOP message builders** (AIRich, Carousel, Button, Toolkit)
-- **Compact encrypted session store** (`useRoseDBAuthState`)
-
-> Not affiliated with WhatsApp. Use in compliance with WhatsApp ToS.
+WhatsApp Web API for Node.js. A CommonJS-first fork of `WhiskeySockets/Baileys` v7.0.0-rc14 that adds engine modules, OOP message builders, spam-report / username / registration sockets, and a compact encrypted session store.
 
 ```bash
 npm install bexx
 ```
 
-## Package structure
+---
 
-| Path | Contents |
-|---|---|
-| `bexx` | `makeWASocket` + all Utils / Types / Defaults / WABinary / WAM / WAUSync + VoIP + engines + builders |
-| `bexx/WAProto` | Complete WA proto bundle (CJS + ESM) |
-| `bexx/esm` | ESM entry point (re-exports from CJS) |
+## Install
 
-## Import
+```bash
+npm install bexx
+```
+
+### Import
 
 ```js
 // CommonJS
 const {
-  makeWASocket, proto,
-  makeBexxVoIP, sendScheduledMessage, replyStatus
+ makeWASocket,
+ useMultiFileAuthState,
+ proto,
 } = require('bexx')
 
-// ESM
-import bexx, { makeWASocket, proto } from 'bexx'
+// ESM (dual package)
+import bexx from 'bexx'
+const { makeWASocket } = bexx
 
 // WAProto only
 const { proto } = require('bexx/WAProto')
 ```
 
+### Package structure
+
+| Path | Contents |
+|---|---|
+| `bexx` | `makeWASocket` + all Utils, Defaults, WABinary, WAM, WAUSync, engines, builders, VoIP |
+| `bexx/WAProto` | Complete WA proto bundle (CJS + ESM) |
+| `bexx/esm` | ESM entry point (re-exports from CJS) |
+
 ---
 
-## 1. Socket basics
+## Quick start
+
+### QR code pairing
 
 ```js
-const { state } = await bexx.useMultiFileAuthState('auth')
+const { makeWASocket, useMultiFileAuthState } = require('bexx')
+
+const { state, saveCreds } = await useMultiFileAuthState('./auth')
 
 const sock = makeWASocket({
-  logger: pino({ level: 'silent' }),
-  printQRInTerminal: false,
-  auth: state
+ auth: state,
+ printQRInTerminal: true,
+ logger: { level: 'silent' },
 })
 
-sock.ev.on('connection.update', ({ connection, lastDisconnect, isNewLogin }) => {
-  if (isNewLogin) console.log('new pairing, socket restarted')
-  if (connection === 'open') console.log('connected')
-  if (connection === 'close') {
-    const banned = (lastDisconnect?.error?.output?.statusCode ?? 0) === 408
-    if (!banned) console.log('bexx.stability auto-reconnects')
-  }
+sock.ev.on('connection.update', ({ connection, lastDisconnect }) => {
+ if (connection === 'open') {
+ console.log('connected')
+ }
+ if (connection === 'close') {
+ const banned = lastDisconnect?.error?.output?.statusCode === 408
+ console.log('disconnected:', banned ? 'banned' : 'will auto-reconnect')
+ }
 })
 
-sock.ev.on('messages.upsert', ({ messages, type }) => {
-  for (const m of messages) console.log('in:', m.key.remoteJid, m.message?.conversation)
+sock.ev.on('messages.upsert', ({ messages }) => {
+ for (const m of messages) {
+ console.log('received:', m.key.remoteJid, m.message?.conversation)
+ }
 })
 
-await sock.sendMessage('628xxx@s.whatsapp.net', { text: 'hi' })
+sock.ev.on('creds.update', saveCreds)
 ```
 
-### Core socket methods
+### Pairing code
 
-| Method | Description |
-|---|---|
-| `sock.ev` | `EventEmitter` — all WA events |
-| `sock.ws` | Raw WebSocket (`sendRawMessage`, etc.) |
-| `sock.authState` | `{ creds, keys }` — credentials and signal |
-| `sock.signalRepository` | Signal repo (LID mapping, etc.) |
-| `sock.user` | getter — bot JID |
-| `sock.generateMessageTag()` | Unique message tag |
-| `sock.query(node, timeoutMs?)` | Raw XMPP/USync query |
-| `sock.waitForMessage(id, timeoutMs?)` | Wait for ack |
-| `sock.sendNode(node)` / `sendRawMessage(buf)` / `sendWAMBuffer(buf)` | Send stanza |
-| `sock.executeUSyncQuery(query)` | USync query |
-| `sock.onWhatsApp(...pn)` / `onWhatsAppUsername(...un)` | Presence / username check |
-| `sock.getUsernames(...jids)` | JID to username |
-| `sock.requestPairingCode(pn, code?)` | Pairing code |
-| `sock.logout(msg?)` / `sock.end(error?)` | Logout / close |
-| `sock.uploadPreKeys(n?)` | Upload pre-keys |
-| `sock.digestKeyBundle()` / `rotateSignedPreKey()` | Signal keys |
-| `sock.waitForSocketOpen()` / `waitForConnectionUpdate(cb)` | Wait for connection |
-| `sock.fetchAccountReachoutTimelock()` / `fetchNewChatMessageCap()` | Account limits |
-| `sock.registerSocketEndHandler(cb)` / `onUnexpectedError(err, msg)` | Hooks |
+```js
+const sock = makeWASocket({
+ auth: state,
+ printQRInTerminal: false,
+})
+
+if (!sock.authState.creds.registered) {
+ const code = await sock.requestPairingCode('6281234567890')
+ console.log('pairing code:', code)
+}
+```
+
+### First message
+
+```js
+await sock.sendMessage('6281234567890@s.whatsapp.net', { text: 'hello' })
+```
 
 ---
 
-## 2. Method groups
+## Saving & restoring sessions
 
-All methods below are **merged onto the socket object** (from `Socket/*` modules).
+### Multi-file (default)
 
-### 2.1 Chat, profile, privacy (`Socket/chats.js`)
+```js
+const { state, saveCreds } = await useMultiFileAuthState('./auth')
+const sock = makeWASocket({ auth: state })
+sock.ev.on('creds.update', saveCreds)
+```
 
-| Method | Description |
-|---|---|
-| `sendMessage(jid, content, opts)` | Send any message |
-| `relayMessage(jid, protoMsg, opts)` | Relay a pre-built `proto.Message` |
-| `upsertMessage(jid, msg, fromMe)` | Force upsert to store |
-| `fetchPrivacySettings()` / granular `update*Privacy(v)` | Privacy settings |
-| `fetchBlocklist()` / `updateBlockStatus(jid, block)` | Blocklist |
-| `fetchStatus(jid)` / `updateProfileStatus(status)` | Status |
-| `updateProfileName(name)` / `updateProfilePicture(url)` / `removeProfilePicture()` | Profile |
-| `profilePictureUrl(jid)` | PFP URL |
-| `getUsername()` / `setUsername(u)` / `removeUsername()` / `checkUsernameAvailability(u)` | Username |
-| `setUsernamePin(pin)` / `removeUsernamePin()` | Username PIN |
-| `fetchDisappearingDuration(jid)` | Disappearing mode |
-| `sendPresenceUpdate(presence, jid, to)` / `presenceSubscribe(jid)` | Presence |
-| `createCallLink(jid, opts)` | Call link |
-| `reportFlow(jid, opts)` | Spam / overflow report |
-| `chatModify(jid, action)` | Archive / pin / mute |
-| `addOrEditContact(c)` / `removeContact(jid)` | Contacts |
-| `addLabel(...)` / `addChatLabel` / `addMessageLabel` / `removeChatLabel` / `removeMessageLabel` | Labels |
-| `star(jid, msgId, star)` | Star message |
-| `addOrEditQuickReply(text)` / `removeQuickReply(text)` | Quick replies |
-| `cleanDirtyBits(type, ts?)` / `resyncAppState(collections, isInitial?)` | App-state sync |
-| `getBotListV2()` | Bot list |
+`useMultiFileAuthState` writes `pre-key`, `app-state`, `creds` and key-store files to disk. In production, consider a database-backed key store.
 
-### 2.2 Groups (`Socket/groups.js`)
+### Compact encrypted store
 
-| Method | Description |
-|---|---|
-| `groupMetadata(jid)` | Group metadata |
-| `groupCreate(subject, participants)` | Create group |
-| `groupLeave(jid)` / `groupInviteCode(jid)` / `groupRevokeInvite(jid)` | Manage |
-| `groupUpdateSubject(jid, s)` / `groupUpdateDescription(jid, d)` | Edit |
-| `groupParticipantsUpdate(jid, participants, action)` | Add / remove / promote / demote |
-| `groupRequestParticipantsList(jid)` / `groupRequestParticipantsUpdate(jid, parts, action)` | Approval |
-| `groupAcceptInvite(code)` / `groupAcceptInviteV4(jid, code, hash)` / `groupGetInviteInfo(jid)` / `groupRevokeInviteV4(jid, hash)` | Invite v4 |
-| `groupJoinApprovalMode(jid, mode)` / `groupMemberAddMode(jid, mode)` | Approval modes |
-| `groupToggleEphemeral(jid, ms)` / `groupSettingUpdate(jid, key, value)` | Ephemeral & settings |
-| `groupFetchAllParticipating()` | All bot groups |
-| `groupInviteMessage(jid, code, opts)` | Invite content |
+```js
+const { state, saveCreds, security } = await bexx.useRoseDBAuthState({
+ sessionId: 'bot1',
+ ownerId: 'me',
+ file: './sessions/bot1.rdb',
+ encryptionKey: 'my-passphrase',
+ maxPreKeys: 100,
+ autoCompact: true,
+})
 
-### 2.3 Communities (`Socket/communities.js`)
+const sock = makeWASocket({ auth: state })
+sock.ev.on('creds.update', saveCreds)
 
-| Method | Description |
-|---|---|
-| `communityMetadata(jid)` / `communityCreate(subject, body)` / `communityLeave(jid)` | Basics |
-| `communityCreateGroup(subject, participants, parentJid)` | Child group |
-| `communityLinkGroup(groupJid, communityJid)` / `communityUnlinkGroup(groupJid)` | Link |
-| `communityFetchLinkedGroups(communityJid)` | Linked groups |
-| `communityParticipantsUpdate(jid, participants, action)` | Members |
-| `communityRequestParticipantsList/Update` / `communityAcceptInvite(V4)` / `communityGetInviteInfo(jid)` | Approval & invite |
-| `communityRevokeInvite(V4)` / `communityJoinApprovalMode` / `communityMemberAddMode` | Approval |
-| `communityToggleEphemeral(jid, ms)` / `communitySettingUpdate(jid, key, v)` | Settings |
-| `communityFetchAllParticipating()` | All bot communities |
+await security.stats()
+await security.backup('./backup.enc')
+await security.rotateKey('new-passphrase')
+await security.close()
+```
 
-### 2.4 Business / catalog (`Socket/business.js`)
+Single-file, AES-256-GCM encrypted at rest, auto-prune pre-keys, process lock, atomic writes, zero external dependencies.
 
-| Method | Description |
-|---|---|
-| `getBusinessProfile(jid)` / `updateBussinesProfile(data)` | Business profile |
-| `getCatalog(jid)` / `getCollections(jid)` | Catalog & collections |
-| `productCreate(node)` / `productUpdate(jid, node)` / `productDelete(jid)` | Products |
-| `getOrderDetails(jid, orderId)` | Order details |
-| `updateCoverPhoto(photo)` / `removeCoverPhoto(id)` | Cover photo |
+### Multi-session in one process
 
-### 2.5 Newsletter / channel (`Socket/newsletter.js`)
+```js
+const { SessionManager } = require('bexx')
 
-| Method | Description |
-|---|---|
-| `newsletterCreate(name, desc?)` | Create channel |
-| `newsletterUpdate(jid, updates)` | Update metadata |
-| `newsletterUpdateName/Description/Picture/RemovePicture(jid, ...)` | Specific fields |
-| `newsletterMetadata('jid'\|'invite', key)` | Fetch metadata |
-| `newsletterFollow/Unfollow/Mute/Unmute(jid)` | Follow & notifications |
-| `newsletterSubscribers(jid)` | Subscriber list |
-| `newsletterFetchMessages(jid, opts)` / `newsletterReactMessage(jid, msgId, emoji)` | Messages & reactions |
-| `newsletterDelete(jid)` / `newsletterChangeOwner(jid, newOwner)` / `newsletterDemote(jid)` / `newsletterAdminCount(jid)` | Ownership |
+const manager = new SessionManager(
+ (config) => makeWASocket({ ...config, printQRInTerminal: false }),
+ { sessionDir: './sessions' }
+)
 
-### 2.6 Receive (`Socket/messages-recv.js`)
+const a = await manager.spawn('bot-a')
+const b = await manager.spawn('bot-b')
 
-| Method | Description |
-|---|---|
-| `downloadMediaMessage(msg)` | Download media |
-| `getFullMessage(msg)` | Resolve all refs (reply, quoted, etc.) |
-| `getMessage(msgId, opts)` | Fetch from store |
+await a.sendMessage(jid, { text: 'from a' })
+await b.sendMessage(jid, { text: 'from b' })
 
-### 2.7 Spam report (`Socket/spam-report.js`)
-
-| Method | Description |
-|---|---|
-| `reportSpam(jid, opts)` | Report user / group with message context |
-| `reportContact(jid, messageKeys)` | Report contact |
-| `reportGroup(jid, messageKeys)` | Report group + auto-leave |
-| `reportUser(jid, reason)` | Report user with reason code |
-| `reportMessage(jid, messageId, reason, participantJid?)` | Report specific message |
-| `reportAndBlockUser(jid, reason, opts)` | Multi-attempt report |
-| `getStoredReportingInfo(jid, max?)` | Stored reporting tags |
-| `clearStoredReportingInfo(jid)` | Clear stored tags |
-
-### 2.8 Username (`Socket/username.js`)
-
-| Method | Description |
-|---|---|
-| `checkUsername(username, includeSuggestions?, sessionId?)` | Check availability |
-| `setUsername(username, opts?)` | Set username |
-| `checkAndSetUsername(username)` | Check then set |
-| `deleteUsername()` | Delete username |
-| `getMyUsername()` | Get current username |
-| `getUsernameRecommendations(source?)` | Get suggestions |
-| `setUsernamePin(pin)` | Set / remove PIN |
-| `findUserByUsername(username, pin?)` | Find user by username |
-| `fetchContactUsernames(...jids)` | Fetch contact usernames |
-| `checkUsernameMulti(usernames)` | Batch check |
-
-### 2.9 Registration (`Socket/registration.js`)
-
-| Method | Description |
-|---|---|
-| `register(code)` | Complete mobile registration |
-| `requestRegistrationCode(opts?)` | Request SMS / voice code |
-| `getBanDetails(appealToken)` | Query BAN appeal status (GraphQL) |
-
-### 2.10 Hydra dispatcher (`Socket/hydra.js`)
-
-| Method | Description |
-|---|---|
-| `sock.hydra.detectType(content)` | Detect message type from content object |
-| `sock.hydra.handle(content, jid, quoted?)` | Auto-dispatch to carousel / sticker-pack / payment / product handler |
-| `sock.hydra.handleCarousel(content, jid, quoted?)` | Build & send carousel |
-| `sock.hydra.handleStickerPack(stickerPack, jid, quoted?)` | Build & send sticker pack |
-| `sock.hydra.handlePayment(content, quoted?)` | Build payment request proto |
-| `sock.hydra.handleProduct(content, jid, quoted?)` | Build product card proto |
-| `sock.hydra.handleStatusWhatsApp(content, jids?)` | Send status with mentions |
+await manager.closeAll()
+```
 
 ---
 
-## 3. Events (`sock.ev.on`)
+## Handling events
+
+All events are on `sock.ev` (an `EventEmitter`).
 
 | Event | Payload |
 |---|---|
@@ -247,113 +167,310 @@ All methods below are **merged onto the socket object** (from `Socket/*` modules
 | `messages.update` | `{ updates, type }` |
 | `messages.delete` | `{ deletes, type }` |
 | `messages.reaction` | `{ reactions }` |
-| `messages.retry` | Retry info |
-| `chats.upsert` / `chats.update` / `chats.delete` | Chat changes |
-| `groups.upsert` / `groups.update` | Groups |
-| `contacts.upsert` / `contacts.update` | Contacts |
+| `messages.retry` | retry info |
+| `chats.upsert` / `chats.update` / `chats.delete` | chat changes |
+| `groups.upsert` / `groups.update` | group changes |
+| `contacts.upsert` / `contacts.update` | contact changes |
 | `presence.update` | `{ presences }` |
-| `call` | Call data |
-| `newsletter` / `newsletter.reaction` / `newsletter.view` | Channel |
-| `app.state` / `app-state-v1` | App-state sync |
-| `keys` | Media keys |
-| `protocol.message` / `protocol.action` | Protocol messages |
+| `call` | call data |
+| `newsletter` / `newsletter.reaction` / `newsletter.view` | channel events |
+| `app.state` / `app-state-v1` | app-state sync |
+| `keys` | media keys |
+| `protocol.message` / `protocol.action` | protocol frames |
+
+### Auto-reconnect
+
+The `sock.stability` engine auto-reconnects on non-ban disconnects. If the connection drops with a `408` status code (ban), it will not reconnect.
+
+```js
+sock.ev.on('connection.update', ({ connection, lastDisconnect }) => {
+ if (connection === 'close') {
+ const banned = lastDisconnect?.error?.output?.statusCode === 408
+ if (!banned) {
+ // sock.stability handles reconnection automatically
+ }
+ }
+})
+```
 
 ---
 
-## 4. Sending messages
+## Sending messages
 
-`sendMessage(jid, content)` accepts a `proto.Message` object or shorthand.
+`sendMessage(jid, content, options?)` accepts a `proto.Message` object or shorthand content.
 
-### 4.1 Shorthand `content` fields
+### Text
 
-| Field | Example |
-|---|---|
-| `text` | `{ text: 'hello' }` |
-| `image` / `imageMessage` | `{ url, caption?, mentions?, jpegThumbnail? }` |
-| `video` / `videoMessage` | `{ url, caption?, gifPlayback?, mentions? }` |
-| `audio` / `audioMessage` | `{ url, ptt?, seconds? }` |
-| `document` / `documentMessage` | `{ url, filename, caption?, mimetype? }` |
-| `sticker` / `stickerMessage` | `{ url, exif? }` |
-| `location` / `liveLocation` | `{ lat, lng, name? }` |
-| `contact` / `contacts` | `{ contacts: [...] }` |
-| `reaction` | `{ text, message }` |
-| `poll` | `{ name, values, selectableCount? }` |
-| `order` | `{ orders, currency, source: 'native_flow' }` |
-| `product` | `{ product: {...} }` |
-| `invite` | `{ code, groupJid? }` |
-| `forward` | `{ message, ... }` |
-| `template` / `buttons` / `list` / `carousel` | Object per schema |
-| `status` | `sock.sendMessage('status@broadcast', {...})` |
+```js
+await sock.sendMessage(jid, { text: 'hello' })
+```
 
-### 4.2 OOP message builders
+### With quote / reply
+
+```js
+await sock.sendMessage(jid, { text: 'reply' }, { quoted: message })
+```
+
+### Mention
+
+```js
+await sock.sendMessage(jid, {
+ text: '@12345678901 check this',
+ mentions: ['12345678901@s.whatsapp.net'],
+})
+```
+
+### Forward
+
+```js
+await sock.sendMessage(jid, { forward: message })
+```
+
+### Location
+
+```js
+await sock.sendMessage(jid, {
+ location: { degreesLatitude: 24.12, degreesLongitude: 55.11 },
+ name: 'My Location',
+})
+```
+
+### Contact
+
+```js
+const vcard = 'BEGIN:VCARD\nVERSION:3.0\nFN:Jeff\n'
+ + 'TEL;type=CELL;waid=911234567890:+91 12345 67890\nEND:VCARD'
+
+await sock.sendMessage(jid, {
+ contacts: { displayName: 'Jeff', contacts: [{ vcard }] },
+})
+```
+
+### Reaction
+
+```js
+await sock.sendMessage(jid, {
+ react: { text: '\u{1F49A}', key: message.key },
+})
+```
+
+### Poll
+
+```js
+await sock.sendMessage(jid, {
+ poll: { name: 'Survey', values: ['A', 'B', 'C'], selectableCount: 1 },
+})
+```
+
+### Media
+
+Pass a `Buffer`, a `{ url }` object, or a `{ stream }` object. Buffers are encrypted as readable streams; full buffers are never loaded into memory.
+
+```js
+// Image with caption
+await sock.sendMessage(jid, {
+ image: { url: 'https://example.com/img.png' },
+ caption: 'hello',
+})
+
+// Video with GIF playback
+await sock.sendMessage(jid, {
+ video: { url: './media/ma_gif.mp4' },
+ gifPlayback: true,
+})
+
+// Audio
+await sock.sendMessage(jid, {
+ audio: { url: './media/audio.mp3' },
+ mimetype: 'audio/mp4',
+ ptt: false,
+})
+
+// Document
+await sock.sendMessage(jid, {
+ document: { url: './report.pdf', filename: 'Report.pdf' },
+})
+
+// Sticker
+await sock.sendMessage(jid, {
+ sticker: { url: './sticker.webp' },
+})
+
+// View-once
+await sock.sendMessage(jid, {
+ image: { url: './secret.png' },
+ viewOnce: true,
+ caption: 'secret',
+})
+```
+
+### View-once read & resend
+
+The `sock.viewOnce` engine captures raw proto snapshots of view-once media at decode time, before decryption keys are stripped.
+
+```js
+const result = await sock.viewOnce.read(quotedMessage, { mode: 'auto' })
+// result.key, result.mediaType, result.buffer
+```
+
+---
+
+## OOP message builders
 
 ```js
 const { AIRich, Carousel, Button } = require('bexx')
 
 const rich = new AIRich(sock)
 rich.addText('Here is your report:')
-   .addTable('Results', ['Name', 'Score'], [['Alice', 95], ['Bob', 87]])
-   .addCode('const x = 42', 'javascript')
+ .addTable('Q4 Results', ['Region', 'Revenue'], [['APAC', '$2.1M'], ['EMEA', '$1.8M']])
+ .addCode('const x = 42', 'javascript')
 await rich.send(jid)
 
 const carousel = new Carousel(sock)
 carousel.addCard({ imageUrl: 'https://...', bodyText: 'Card 1' })
-       .addCard({ imageUrl: 'https://...', bodyText: 'Card 2' })
+ .addCard({ imageUrl: 'https://...', bodyText: 'Card 2' })
 await carousel.send(jid)
+
+const btn = new Button(sock)
+btn.setText('Choose an option')
+ .addButton('A', 'https://a.example')
+ .addButton('B', 'https://b.example')
+await btn.send(jid)
 ```
 
-### 4.3 Message composer helpers
+| Builder | Methods |
+|---|---|
+| `AIRich` | `addText`, `addImage`, `addVideo`, `addTable`, `addCode`, `addMap`, `addSource`, `addLatex`, `addThinking`, `addProgress`, `send`, `sendEdit` |
+| `Carousel` | `addCard`, `send` |
+| `Button` | `setText`, `addButton`, `send` |
+| `ButtonV2` | `setText`, `addButton`, `send` |
+| `ORich` | `addText`, `addImage`, `addVideo`, `send` |
+| `Toolkit` | `quickReplies`, `progress`, `toast`, `steps`, `timeline`, `quote`, `accordion` |
+
+### Message composer helpers
 
 ```js
-const { generateTableContent, generateCodeBlockContent, generateLatexContent } = require('bexx')
+const {
+ generateTableContent,
+ generateCodeBlockContent,
+ generateLatexContent,
+} = require('bexx')
 
-await sock.sendMessage(jid, generateTableContent('Q4 Results', ['Region', 'Revenue'], [['APAC', '$2.1M'], ['EMEA', '$1.8M']]))
-await sock.sendMessage(jid, generateCodeBlockContent('console.log(1)', undefined, { language: 'python', title: 'Example' }))
+await sock.sendMessage(jid,
+ generateTableContent('Q4', ['Region', 'Revenue'], [['APAC', '$2.1M']])
+)
+
+await sock.sendMessage(jid,
+ generateCodeBlockContent('print(1)', undefined, { language: 'python' })
+)
 ```
 
 ---
 
-## 5. Rich / GenAI messages
+## Rich / GenAI messages
 
 ```js
 const { buildBotRichResponse, normalizeBotCapabilities, replayPlanning } = require('bexx')
 
 await sock.sendMessage(jid, buildBotRichResponse({
-  text: 'Processing your request...',
-  capabilities: ['PROGRESS_INDICATOR', 'AGENTIC_PLANNING']
+ text: 'Processing your request...',
+ capabilities: ['PROGRESS_INDICATOR', 'AGENTIC_PLANNING'],
 }))
 
 await replayPlanning(sock, jid, [
-  { title: 'Searching', status: 0 },
-  { title: 'Analyzing', status: 0 }
-], { text: 'Done! Here is the result.' })
+ { title: 'Searching', status: 0 },
+ { title: 'Analyzing', status: 0 },
+], { text: 'Done. Here is the result.' })
+```
+
+### Code highlighting
+
+```js
+const { tokenizeCode, toUnified } = require('bexx')
+
+const tokens = tokenizeCode('const x = 42', 'javascript')
+const unified = toUnified(tokens)
 ```
 
 ---
 
-## 6. Engines
+## Spam report
 
-| Engine | Access | Description |
-|---|---|---|
-| Queue | `sock.queue` | Prioritized send queue with retries, dedup, backoff |
-| Cache | `sock.cache` | LRU message dedup cache |
-| Media | `sock.media` | Source + MIME detection, upload pipeline |
-| Scheduler | `sock.schedule` | Scheduled sends, disk-persisted |
-| Stability | `sock.stability` | Auto-reconnect + heartbeat + graceful degradation |
-| Inspector | `sock.inspector` | Protocol capture with redaction |
-| Doctor | `sock.doctor` | Session diagnostics (safe-refusal) |
-| Harness | `createTestHarness()` | Record/replay + network simulation |
-| Rich / GenAI | `sock.rich` | Builder + preset card rich messages |
-| Audio Sticker | `sock.audioSticker` | WebP + audio "sound sticker" |
-| View-Once | `sock.viewOnce` | Read & re-send view-once media |
-| Stealth Guard | `sock.stealth` | Anti-detection: per-sender failure tracking, circuit breaker |
-| Protocol | `sock.protocol` | Protocol node find / depth / clone / diff / guard |
-| Trace | `sock.trace` | Auto-send / auto-receive / timeline / metrics |
-| Diagnostics | `sock.diagnostics` | Snapshot / capabilities / report |
+```js
+const { makeSpamReportSocket, createReportingInfoStore } = require('bexx')
+
+const store = createReportingInfoStore()
+const sock = makeSpamReportSocket(baseSock, { reportingInfoStore: store })
+
+await sock.reportSpam(jid, { reason: 'SPAM' })
+await sock.reportContact(jid, messageKeys)
+await sock.reportGroup(jid, messageKeys)
+await sock.reportUser(jid, 'SCAM')
+await sock.reportMessage(jid, messageId, 'ABUSE')
+await sock.reportAndBlockUser(jid, 'SPAM')
+
+const stored = sock.getStoredReportingInfo(jid, 5)
+sock.clearStoredReportingInfo(jid)
+```
 
 ---
 
-## 7. VoIP
+## Username
+
+```js
+const { makeUsernameSocket } = require('bexx')
+
+const sock = makeUsernameSocket({
+ // config: auth, logger, ...
+})
+
+const available = await sock.checkUsername('john.doe')
+await sock.setUsername('john.doe')
+await sock.checkAndSetUsername('john.doe')
+await sock.deleteUsername()
+const mine = await sock.getMyUsername()
+const recs = await sock.getUsernameRecommendations()
+await sock.setUsernamePin('1234')
+const user = await sock.findUserByUsername('john.doe')
+const usernames = await sock.fetchContactUsernames('123@s.whatsapp.net', '456@s.whatsapp.net')
+const multi = await sock.checkUsernameMulti(['a', 'b', 'c'])
+```
+
+---
+
+## Registration
+
+```js
+const { makeRegistrationSocket, getBanDetails } = require('bexx')
+
+const regSock = makeRegistrationSocket({
+ // config
+})
+
+const code = await regSock.requestRegistrationCode()
+await regSock.register(code)
+
+const banInfo = await getBanDetails('appeal-token-abc')
+```
+
+---
+
+## Hydra dispatcher
+
+The `hydra` class auto-detects content type and routes to the appropriate handler.
+
+```js
+const { hydra } = require('bexx')
+
+const h = new hydra(utils, waUpload, relayMsg, config, sock)
+const type = h.detectType(content)
+await h.handle(content, jid, quotedMsg)
+// auto-routes to: handleCarousel / handleStickerPack / handlePayment / handleProduct / handleStatusWhatsApp
+```
+
+---
+
+## VoIP
 
 ```js
 const { makeBexxVoIP } = require('bexx')
@@ -366,71 +483,175 @@ await voip.hangup(callKey)
 
 ---
 
-## 8. Session store
+## Engines
 
-### Multi-file (default)
+Engines are attached to the socket object and manage cross-cutting concerns.
 
-```js
-const { state, saveCreds } = await bexx.useMultiFileAuthState('./auth')
-const sock = bexx.makeWASocket({ auth: state, printQRInTerminal: false })
-```
-
-### Compact encrypted (`useRoseDBAuthState`)
-
-```js
-const { state, saveCreds, security } = await bexx.useRoseDBAuthState({
-  sessionId: 'bot1',
-  ownerId: 'me',
-  file: './sessions/bot1.rdb',
-  encryptionKey: 'my-passphrase',
-  maxPreKeys: 100,
-  autoCompact: true
-})
-
-const stats = await security.stats()
-await security.backup('./backup.enc')
-await security.rotateKey('new-passphrase')
-await security.close()
-```
-
-Properties: single file, AES-256-GCM encrypted at rest, auto-prune pre-keys, auto-compact, process lock, atomic writes, zero external dependencies.
+| Engine | Access | Description |
+|---|---|---|
+| Queue | `sock.queue` | Prioritized send queue with retries, dedup, exponential backoff |
+| Cache | `sock.cache` | LRU message dedup cache |
+| Media | `sock.media` | Source + MIME detection, upload pipeline |
+| Scheduler | `sock.schedule` | Scheduled sends, disk-persisted |
+| Stability | `sock.stability` | Auto-reconnect + heartbeat + graceful degradation |
+| Inspector | `sock.inspector` | Protocol capture with redaction |
+| Doctor | `sock.doctor` | Session diagnostics (safe-refusal on unpaired) |
+| Harness | `createTestHarness()` | Record / replay + network simulation |
+| Rich | `sock.rich` | Builder + preset card rich messages |
+| Audio sticker | `sock.audioSticker` | WebP + audio sound sticker |
+| View-once | `sock.viewOnce` | Read & re-send view-once media |
+| Stealth guard | `sock.stealth` | Per-sender failure tracking, circuit breaker, admin exemption |
+| Protocol | `sock.protocol` | Protocol node find / depth / clone / diff / guard |
+| Trace | `sock.trace` | Auto-send / auto-receive / timeline / metrics |
+| Diagnostics | `sock.diagnostics` | Snapshot / capabilities / report |
 
 ---
 
-## 9. Utils
+## Utility functions
 
 | Export | Description |
 |---|---|
-| `shouldSendCsToken(jid)` / `generateCsToken(args)` | Conditional send token per recipient |
+| `shouldSendCsToken(jid)` / `generateCsToken(args)` | Conditional per-recipient HMAC-SHA256 send token |
 | `decodeConsumerApplication(buffer)` | Decode newsletter / channel content proto |
-| `captureEventStream(ev, filename)` / `readAndEmitEventStream(filename)` | Record & replay event stream |
-| `tokenizeCode(code, lang)` / `toUnified(submessages)` | Code highlight + unified response builder |
-| `makeHumanizer(sock, config)` | Anti-detection typing delay before `sendMessage` |
-| `makeJidResolver(sock, opts)` | LID to PN resolver with LRU cache + inflight dedup |
-| `LRUMap` | LRU map with optional TTL |
+| `captureEventStream(ev, filename)` / `readAndEmitEventStream(filename)` | Record & replay WA event stream |
+| `tokenizeCode(code, lang)` / `toUnified(tokens)` | Code highlight tokenizer + unified response builder |
+| `makeHumanizer(sock, config)` | Anti-detection typing delay with jitter + presence update |
+| `makeJidResolver(sock, opts)` | LID-to-PN resolver with LRU cache + inflight dedup |
+| `LRUMap` | LRU map with optional per-entry TTL |
 | `makeStickerPack(stickers, opts)` | Build sticker pack message |
-| `makeStickerPack`, `SplitPaymentStatus`, `money()`, `parsePayment()` | Payment & sticker helpers |
-| `SPAM_FLOWS`, `REPORT_REASON_CODES` | Report constants |
-| `PRIVACY_MEX_IDS`, `USERNAME_QUERY_IDS` | Mex query ID constants |
-| `MOBILE_TOKEN`, `MOBILE_REGISTRATION_ENDPOINT`, `GRAPHQL_ENDPOINT` | Registration / BAN constants |
+| `SplitPaymentStatus` / `money()` / `parsePayment()` | Payment helpers |
+| `SPAM_FLOWS` / `REPORT_REASON_CODES` | Report flow + reason code constants |
+| `PRIVACY_MEX_IDS` / `USERNAME_QUERY_IDS` | Mex query ID constants |
+| `MOBILE_TOKEN` / `GRAPHQL_ENDPOINT` / `REGISTRATION_PUBLIC_KEY` | Registration / BAN constants |
 
 ---
 
-## 10. Error handling
+## WhatsApp ID format
+
+| Type | Format | Example |
+|---|---|---|
+| Person | `[country code][phone number]@s.whatsapp.net` | `6281234567890@s.whatsapp.net` |
+| Group | `[digits]-[digits]@g.us` | `1234567890-123456@g.us` |
+| Broadcast | `[timestamp]@broadcast` | `1234567@broadcast` |
+| Status / story | `status@broadcast` | `status@broadcast` |
+| Newsletter | `[jid]@newsletter` | `1234567890-123456-7890@newsletter` |
+
+---
+
+## Groups
 
 ```js
-sock.ev.on('connection.update', ({ lastDisconnect }) => {
-  const reason = bexx.DisconnectReason[lastDisconnect?.error?.output?.statusCode]
-  if (reason === 'loggedOut') {
-    // handle re-auth
-  }
+const meta = await sock.groupMetadata(jid)
+await sock.groupCreate('My Group', ['123@s.whatsapp.net', '456@s.whatsapp.net'])
+await sock.groupUpdateSubject(jid, 'New Name')
+await sock.groupUpdateDescription(jid, 'New Description')
+await sock.groupParticipantsUpdate(jid, ['123@s.whatsapp.net'], 'promote')
+await sock.groupInviteCode(jid)
+await sock.groupRevokeInvite(jid)
+await sock.groupAcceptInvite('INVITE_CODE')
+await sock.groupToggleEphemeral(jid, 604800)
+await sock.groupJoinApprovalMode(jid, true)
+await sock.groupFetchAllParticipating()
+```
+
+## Communities
+
+```js
+const meta = await sock.communityMetadata(jid)
+await sock.communityCreate('My Community', 'Description')
+await sock.communityCreateGroup('Child Group', ['123@s.whatsapp.net'], jid)
+await sock.communityLinkGroup(groupJid, jid)
+await sock.communityFetchLinkedGroups(jid)
+await sock.communityFetchAllParticipating()
+```
+
+## Newsletter / channels
+
+```js
+await sock.newsletterCreate('My Channel', 'Description')
+await sock.newsletterUpdate(jid, { name: 'New Name' })
+await sock.newsletterFollow(jid)
+await sock.newsletterUnfollow(jid)
+await sock.newsletterFetchMessages(jid, { limit: 10 })
+await sock.newsletterReactMessage(jid, messageId, '\u{1F44D}')
+```
+
+## Business
+
+```js
+const profile = await sock.getBusinessProfile(jid)
+const catalog = await sock.getCatalog(jid)
+await sock.productCreate(productNode)
+await sock.getOrderDetails(jid, orderId)
+```
+
+## Privacy
+
+```js
+const settings = await sock.fetchPrivacySettings()
+await sock.updateLastSeenPrivacy('all')
+await sock.updateOnlinePrivacy('contacts')
+await sock.updateProfilePicturePrivacy('all')
+await sock.updateStatusPrivacy('contacts')
+await sock.updateReadReceiptsPrivacy(true)
+await sock.updateGroupsAddPrivacy('all')
+await sock.updateDefaultDisappearingMode(604800)
+
+const blocklist = await sock.fetchBlocklist()
+await sock.updateBlockStatus(jid, true)
+```
+
+## Chats
+
+```js
+await sock.chatModify({ archive: true, lastMessages: [lastMsg] }, jid)
+await sock.chatModify({ mute: 8 * 60 * 60 * 1000 }, jid)
+await sock.chatModify({ markRead: false, lastMessages: [lastMsg] }, jid)
+await sock.chatModify({ delete: true, lastMessages: [{ key: lastMsg.key, messageTimestamp: lastMsg.messageTimestamp }] }, jid)
+await sock.chatModify({ star: { messages: [{ id: 'MSG_ID', fromMe: true }], star: true } }, jid)
+await sock.star(jid, messageId, true)
+await sock.addOrEditContact({ name: 'New', phone: '123@s.whatsapp.net' })
+```
+
+## User queries
+
+```js
+const [result] = await sock.onWhatsApp('1234567890')
+if (result.exists) console.log('found:', result.jid)
+
+const history = await sock.fetchMessageHistory(50, oldestMsg.key, oldestMsg.messageTimestamp)
+const status = await sock.fetchStatus(jid)
+const ppUrl = await sock.profilePictureUrl(jid)
+const presence = await sock.fetchPresence(jid)
+```
+
+---
+
+## Error handling
+
+```js
+const { DisconnectReason } = require('bexx')
+
+sock.ev.on('connection.update', ({ connection, lastDisconnect }) => {
+ if (connection === 'close') {
+ const reason = lastDisconnect?.error?.output?.statusCode
+ if (reason === DisconnectReason.loggedOut) {
+ console.log('logged out, re-auth required')
+ }
+ }
 })
 ```
 
 ---
 
-## 11. License
+## Disclaimer
 
-- GitHub: https://github.com/ZeroXinvictus/bexx
-- License: MIT
-- Based on: `WhiskeySockets/Baileys` 7.0.0-rc14
+This project is not affiliated, associated, authorized, or endorsed by WhatsApp or any of its subsidiaries. "WhatsApp" and related marks are registered trademarks of their respective owners.
+
+Use in compliance with WhatsApp Terms of Service. Do not spam. The maintainers do not condone bulk or automated messaging usage.
+
+---
+
+## License
+
+MIT
