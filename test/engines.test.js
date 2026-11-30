@@ -775,6 +775,44 @@ assert.ok(report.capabilities);
 console.log("\u2713 diagnostics (snapshot/capabilities/report)");
 }
 
+// 25) ESM DUAL PACKAGE — verify esm/index.js loads and re-exports
+{
+const { execSync } = require("node:child_process");
+const esm_test = "import { makeWASocket, verifyBotSignature, NATIVE_FLOW_NAMES, MapQueryStatus, checkNativeFlowButtons } from './esm/index.js'; process.stdout.write([typeof makeWASocket, typeof verifyBotSignature, NATIVE_FLOW_NAMES.length, MapQueryStatus.FETCHING, String(checkNativeFlowButtons([]).ok)].join(','));";
+const out = execSync(`node --input-type=module -e ${JSON.stringify(esm_test)}`, { cwd: process.cwd(), encoding: "utf8" }).trim();
+const parts = out.split(",");
+assert.strictEqual(parts[0], "function");
+assert.strictEqual(parts[1], "function");
+assert.strictEqual(parts[2], "27");
+assert.strictEqual(parts[3], "FETCHING");
+assert.strictEqual(parts[4], "true");
+console.log("\u2713 ESM dual package (import { makeWASocket, verifyBotSignature, ... })");
+}
+
+// 26) ELAINA PORTS — bot-signature + native-flow + metaai
+{
+const { verifyBotSignature, NATIVE_FLOW_NAMES, checkNativeFlowButtons, MapQueryStatus, CodeBlockType } = require("../lib/index.js");
+// bot-signature: no-proof path
+const r = verifyBotSignature({});
+assert.strictEqual(r.status, "failed");
+assert.ok(r.reason.includes("no WA_BOT_MSG"));
+// native-flow: 3 cta_url buttons = ok
+const ok = checkNativeFlowButtons(["cta_url", "cta_call", "cta_copy"]);
+assert.strictEqual(ok.ok, true);
+// native-flow: 4 quick_reply buttons = ok (limit 10)
+const ok2 = checkNativeFlowButtons(["quick_reply", "quick_reply", "quick_reply", "quick_reply"]);
+assert.strictEqual(ok2.ok, true);
+// native-flow: 4 non-quick-reply = fail (limit 3)
+const fail = checkNativeFlowButtons(["cta_url", "cta_call", "cta_copy", "cta_url"]);
+assert.strictEqual(fail.ok, false);
+assert.ok(fail.problems.length > 0);
+// metaai: enums are frozen
+assert.ok(Object.isFrozen(MapQueryStatus));
+assert.ok(Object.isFrozen(CodeBlockType));
+assert.strictEqual(NATIVE_FLOW_NAMES.length, 27);
+console.log("\u2713 elaina ports (bot-signature + native-flow + metaai)");
+}
+
 console.log("\nAll engine self-tests passed.");
 })().catch(err => {
  console.error("SELF-TEST FAILED:", err);
