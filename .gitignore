@@ -2,3 +2,4 @@ node_modules/
 *.log
 .DS_Store
 auth-state/
+.bexx-sessions/
