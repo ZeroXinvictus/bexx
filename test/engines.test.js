@@ -7,8 +7,8 @@ const os = require("node:os");
 const path = require("node:path");
 const { EventEmitter } = require("node:events");
 const bexx = require("../lib/index.js");
-const { makeMessageQueue, makeMessageCache, makeScheduler, BaileysManager } = require("../lib/cjs/Engine/index.js");
-const { BaileysManager: BM } = require("../lib/cjs/Engine/manager.js");
+const { makeMessageQueue, makeMessageCache, makeScheduler, BexxManager } = require("../lib/cjs/Engine/index.js");
+const { BexxManager: BM } = require("../lib/cjs/Engine/manager.js");
 
 // ---- fake socket: emits connection.update, records sendMessage calls
 const makeFakeSock = (online = true) => {
@@ -216,8 +216,8 @@ const makeFakeSock = (online = true) => {
 }
  // 9) OFFLINE TEST HARNESS: record -> save -> replay is deterministic
  {
- const { createBaileysTestHarness } = require("../lib/cjs/Engine/harness.js");
- const t = createBaileysTestHarness({ expectTimeoutMs: 200 });
+ const { createBexxTestHarness } = require("../lib/cjs/Engine/harness.js");
+ const t = createBexxTestHarness({ expectTimeoutMs: 200 });
  t.record();
  t.emit("messages.upsert", { messages: [{ key: { id: "a" } }, { key: { id: "b" } }] });
  t.emit("connection.update", { connection: "open" });
@@ -605,7 +605,7 @@ console.log("✓ stealth-guard (attach + threshold + circuit breaker + admin exe
 }
 // 18) BAILEYS MANAGER (compact backend): two sessions share one .rdb file
 {
-const { BaileysManager } = require("../lib/cjs/Engine/manager.js");
+const { BexxManager } = require("../lib/cjs/Engine/manager.js");
 const mkSock = (cfg) => {
 const { EventEmitter } = require("node:events");
 const ev = new EventEmitter();
@@ -626,7 +626,7 @@ try { fs.unlinkSync(file); } catch {}
 const lockDir = path.dirname(file);
 try { fs.unlinkSync(path.join(lockDir, ".bot1.lock")); } catch {}
 try { fs.unlinkSync(path.join(lockDir, ".bot2.lock")); } catch {}
-const mgr = new BaileysManager(mkSock, {
+const mgr = new BexxManager(mkSock, {
 backend: "compact",
 compactFile: file,
 encryptionKey: "pw",
@@ -811,7 +811,7 @@ assert.ok(fail.problems.length > 0);
 assert.ok(Object.isFrozen(MapQueryStatus));
 assert.ok(Object.isFrozen(CodeBlockType));
 assert.strictEqual(NATIVE_FLOW_NAMES.length, 27);
-console.log("\u2713 elaina ports (bot-signature + native-flow + metaai)");
+console.log("\u2713 bot-signature + native-flow + metaai ports");
 }
 
 assert.strictEqual(typeof bexx.PRIVACY_MEX_IDS, 'object');

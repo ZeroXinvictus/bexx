@@ -27,21 +27,21 @@ export const {
 	encodeBinaryNode,
 	decodeBinaryNode,
 	binaryNodeToString,
-	// Bot signature (Elaina port)
+	// Bot signature
 	verifyBotSignature,
 	constructSignaturePayload,
 	isParsableCertificateChain,
 	loadBotSignatureRoot,
 	BOT_SIGNATURE_VERSION,
 	BOT_SIGNATURE_USE_CASE_WA_BOT_MSG,
-	// Native flow (Elaina port)
+	// Native flow
 	NATIVE_FLOW_NAMES,
 	WEB_SUPPORTED_INTERACTIVE_FLOWS,
 	NATIVE_FLOW_BUTTON_LIMIT,
 	getNativeFlowNameByButtonName,
 	isWebSupportedButtonName,
 	checkNativeFlowButtons,
-	// MetaAI enums (Elaina port)
+	// MetaAI enums
 	MapQueryStatus,
 	MapItemMarkerType,
 	PlaceDetailsItemType,
@@ -91,7 +91,7 @@ export const {
 	makeScheduler,
 	makeProtocolInspector,
 	makeSessionDoctor,
-	createBaileysTestHarness,
+	createBexxTestHarness,
 	makeRichEngine,
 	generateRichMessage,
 	makeAudioStickerEngine,
@@ -103,7 +103,7 @@ export const {
 	useRoseDBAuthState,
 	createCompactSessionStore,
 	// Multi-session
-	BaileysManager,
+	BexxManager,
 	// Competitor ports
 	createReportingInfoStore,
 	makeSpamReportSocket,

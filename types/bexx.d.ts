@@ -1,7 +1,7 @@
 // bexx public API — type surface for the bexx extension layer.
 //
-// bexx is a Baileys fork: every native Baileys API (sendMessage, ev, ws, ...)
-// is inherited and re-exported unchanged, so we do NOT retype the whole Baileys
+// bexx is a WhatsApp Web API: every native API (sendMessage, ev, ws, ...)
+// is inherited and re-exported unchanged, so we do NOT retype the whole native
 // surface here. We type the bexx-specific engines that bexx attaches to the
 // socket plus the top-level factory, and fall back to `any` for the rest.
 //
@@ -344,7 +344,7 @@ export interface BexxStealthGuard {
   __reset(): void;
 }
 
-// ---- the socket returned by makeWASocket: native Baileys surface + bexx engines ----
+// ---- the socket returned by makeWASocket: native surface + bexx engines ----
 
  export interface BexxSocket extends EventEmitter {
  // bexx extension engines
@@ -363,9 +363,9 @@ stealth: BexxStealthGuard;
 	diagnostics: BexxDiagnosticsEngine;
 	trace: BexxTraceEngine;
 	protocol: BexxProtocolEngine;
-/** Native Baileys spam-flow report (also sock.reportBlockList, sock.updateBlockStatus exist). */
+/** Native spam-flow report (also sock.reportBlockList, sock.updateBlockStatus exist). */
 reportFlow(jid: string, options?: { type?: string; source?: string; subject?: string; isKnownChat?: boolean }): Promise<{ jid: string; type: string; reported: boolean; node: unknown }>
- // native Baileys surface (inherited; typed loosely on purpose)
+ // native surface (inherited; typed loosely on purpose)
  ev: EventEmitter;
  ws: any;
  authState: any;
@@ -402,7 +402,7 @@ stealth?: Record<string, unknown>;
  export function makeWASocket(options?: BexxMakeWASocketOptions): BexxSocket;
  export function makeSessionDoctor(sock: BexxSocket, options?: Record<string, unknown>): BexxSessionDoctor;
  export function makeProtocolInspector(sock: BexxSocket, options?: BexxInspectorOptions): BexxProtocolInspector;
- export function createBaileysTestHarness(options?: { latencyMs?: number; expectTimeoutMs?: number }): BexxTestHarness;
+ export function createBexxTestHarness(options?: { latencyMs?: number; expectTimeoutMs?: number }): BexxTestHarness;
 export function makeRichEngine(sock?: BexxSocket, options?: Record<string, unknown>): BexxRichEngine;
 export function makeAudioStickerEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxAudioStickerEngine;
 export function makeMessageBuilderEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxMessageBuilderEngine;
@@ -413,7 +413,7 @@ export function makeMessageCache(options?: Record<string, unknown>): BexxMessage
 export function makeMediaEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxMediaEngine;
 export function makeScheduler(sock: BexxSocket, options?: Record<string, unknown>): BexxScheduler;
 export function makeStabilityEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxStabilityEngine;
-export class BaileysManager {
+export class BexxManager {
   constructor(makeSocket: Function, options?: Record<string, unknown>);
   create(sessionId: string, config?: Record<string, unknown>): Promise<BexxSocket>;
   get(sessionId: string): BexxSocket | undefined;
