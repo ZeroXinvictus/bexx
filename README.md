@@ -3,7 +3,7 @@
 WhatsApp Web API for Node.js. CommonJS + ESM dual package. Fork of `WhiskeySockets/Baileys` v7.0.0-rc14 with 529 top-level exports: socket, 17 engine modules, OOP message builders, spam-report / username / registration sockets, compact encrypted session store, VoIP relay, and full WA proto access.
 
 ```bash
-npm install bexx
+npm install @fidzzcodex/bexx
 ```
 
 ---
@@ -11,21 +11,21 @@ npm install bexx
 ## Install
 
 ```bash
-npm install bexx
+npm install @fidzzcodex/bexx
 ```
 
 ### Import
 
 ```js
 // CommonJS
-const { makeWASocket, useMultiFileAuthState, proto } = require('bexx')
+const { makeWASocket, useMultiFileAuthState, proto } = require('@fidzzcodex/bexx')
 
 // ESM
-import bexx from 'bexx'
+import bexx from '@fidzzcodex/bexx'
 const { makeWASocket } = bexx
 
 // WAProto only
-const { proto } = require('bexx/WAProto')
+const { proto } = require('@fidzzcodex/bexx/WAProto')
 ```
 
 ### Package structure
@@ -43,7 +43,7 @@ const { proto } = require('bexx/WAProto')
 ### QR code pairing
 
 ```js
-const { makeWASocket, useMultiFileAuthState } = require('bexx')
+const { makeWASocket, useMultiFileAuthState } = require('@fidzzcodex/bexx')
 
 const { state, saveCreds } = await useMultiFileAuthState('./auth')
 
@@ -121,7 +121,7 @@ Single-file, AES-256-GCM, auto-prune, process lock, zero external deps.
 ### Multi-session manager
 
 ```js
-const { SessionManager, makeWASocket } = require('bexx')
+const { SessionManager, makeWASocket } = require('@fidzzcodex/bexx')
 
 const manager = new SessionManager(
  (config) => makeWASocket({ ...config, printQRInTerminal: false }),
@@ -260,7 +260,7 @@ await sock.sendMessage('status@broadcast', { text: 'my status' }, { statusJidLis
 ## OOP message builders
 
 ```js
-const { AIRich, Carousel, Button, ORich, Toolkit } = require('bexx')
+const { AIRich, Carousel, Button, ORich, Toolkit } = require('@fidzzcodex/bexx')
 
 const rich = new AIRich(sock)
 rich.addText('Report:')
@@ -292,7 +292,7 @@ await btn.send(jid)
 ### Message composer helpers
 
 ```js
-const { generateTableContent, generateCodeBlockContent, generateLatexContent, generateListContent, generateUnifiedResponseContent } = require('bexx')
+const { generateTableContent, generateCodeBlockContent, generateLatexContent, generateListContent, generateUnifiedResponseContent } = require('@fidzzcodex/bexx')
 
 await sock.sendMessage(jid, generateTableContent('Q4', ['Region', 'Rev'], [['APAC', '$2.1M']]))
 await sock.sendMessage(jid, generateCodeBlockContent('print(1)', undefined, { language: 'python' }))
@@ -305,7 +305,7 @@ await sock.sendMessage(jid, generateListContent('Pick one', ['A', 'B']))
 ## Rich / GenAI messages
 
 ```js
-const { buildBotRichResponse, normalizeBotCapabilities, replayPlanning } = require('bexx')
+const { buildBotRichResponse, normalizeBotCapabilities, replayPlanning } = require('@fidzzcodex/bexx')
 
 await sock.sendMessage(jid, buildBotRichResponse({
  text: 'Processing...',
@@ -321,7 +321,7 @@ await replayPlanning(sock, jid, [
 ### Code highlighting
 
 ```js
-const { tokenizeCode, toUnified } = require('bexx')
+const { tokenizeCode, toUnified } = require('@fidzzcodex/bexx')
 const tokens = tokenizeCode('const x = 42', 'javascript')
 const unified = toUnified(tokens)
 ```
@@ -331,7 +331,7 @@ const unified = toUnified(tokens)
 ## Spam report
 
 ```js
-const { makeSpamReportSocket, createReportingInfoStore } = require('bexx')
+const { makeSpamReportSocket, createReportingInfoStore } = require('@fidzzcodex/bexx')
 
 const store = createReportingInfoStore()
 const sock = makeSpamReportSocket(baseSock, { reportingInfoStore: store })
@@ -364,7 +364,7 @@ sock.clearStoredReportingInfo(jid)
 ## Username
 
 ```js
-const { makeUsernameSocket } = require('bexx')
+const { makeUsernameSocket } = require('@fidzzcodex/bexx')
 
 const sock = makeUsernameSocket({ /* config */ })
 
@@ -398,7 +398,7 @@ const multi = await sock.checkUsernameMulti(['a', 'b', 'c'])
 ## Registration & BAN
 
 ```js
-const { makeRegistrationSocket, getBanDetails } = require('bexx')
+const { makeRegistrationSocket, getBanDetails } = require('@fidzzcodex/bexx')
 
 const regSock = makeRegistrationSocket({ /* config */ })
 const code = await regSock.requestRegistrationCode()
@@ -427,7 +427,7 @@ const banInfo = await getBanDetails('appeal-token-abc')
 ## Hydra dispatcher
 
 ```js
-const { hydra } = require('bexx')
+const { hydra } = require('@fidzzcodex/bexx')
 
 const h = new hydra(utils, waUpload, relayMsg, config, sock)
 const type = h.detectType(content)
@@ -450,7 +450,7 @@ await h.handle(content, jid, quotedMsg)
 ## VoIP
 
 ```js
-const { makeBexxVoIP, makeVoipClient, makeLevviVoIP } = require('bexx')
+const { makeBexxVoIP, makeVoipClient, makeLevviVoIP } = require('@fidzzcodex/bexx')
 
 const voip = await makeBexxVoIP(sock)
 await voip.acceptCall(callKey)

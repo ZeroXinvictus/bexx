@@ -1,6 +1,6 @@
 {
   "name": "@fidzzcodex/bexx",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "description": "WhatsApp Web API for Node.js. CommonJS + ESM dual package with 529 exports: socket, engines, OOP builders, spam-report, username, registration, VoIP, session store, crypto, and full WA proto access.",
   "keywords": [
     "whatsapp",
