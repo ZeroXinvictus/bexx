@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.1 — view-once engine (`sock.viewOnce`)
+## 0.6.1 — view-once engine + audio-sticker proto fix
 
 - New **`sock.viewOnce`** engine: captures raw proto snapshot of
  "view-once" (sekali lihat) payloads at `proto.Message.decode` time
@@ -17,6 +17,26 @@
  `messages.upsert`.
 - `sock.viewOnce.metrics()` reports store sizes.
 - Self-test #14 in `test/engines.test.js` (error paths + metrics).
+- **Audio-sticker engine (`sock.audioSticker`) fixed** — three real bugs:
+  1. `mediaDomainInfo.mediaKeyDomain` was set to the numeric `1` but the
+     proto encoder expects the enum string `"MEDIA_KEY_DOMAIN_E2EE"`
+     (or a number that `fromObject` will coerce). Now passes the
+     string, which the assembler coerces to `1`.
+  2. `e2EeMediaKey` was a raw `Buffer` — the WAProto assembler expects
+     a `Uint8Array`. Added `toU8()` helper that normalizes Buffer /
+     plain object / Uint8Array.
+  3. **Critical:** `JSON.parse(JSON.stringify(protoMsg))` before sending
+     destroyed every `Uint8Array` / `Buffer` field (mediaKey,
+     fileSha256, fileEncSha256, messageSecret) into the
+     `{type:'Buffer', data:[...]}` shape that the WAProto encoder
+     rejects. Removed the round-trip — the assembled proto now goes
+     straight to `_originalSendMessage`.
+  4. `fileLength` / `mediaKeyTimestamp` are now normalized to numbers
+     (`toNum()` helper) — the upload pipeline may return them as
+     strings.
+  Self-test #11 now asserts the nested proto round-trips through
+  `proto.Message.encode` + `decode` without dropping the
+  `audioMessage` field.
 
 ## 0.4.1 — stability anti-spam (no reconnect on fresh pairing)
 

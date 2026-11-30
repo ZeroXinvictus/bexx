@@ -603,6 +603,60 @@ const t = bexx.createBaileysTestHarness()  // offline, deterministic
 `sock.doctor` tidak pernah menghapus auth dir — kalau repair tidak aman,
 ia melaporkan `SESSION_REAUTH_REQUIRED` dan berhenti.
 
+## 11c. `sock.viewOnce` — baca & re-kirim media "sekali lihat"
+
+Engine ini capture raw proto snapshot payload **view-once** (image /
+video / audio / sticker / document / teks) di waktu
+`proto.Message.decode` — sebelum Baileys buang kunci dekripsinya —
+lalu re-kirim sebagai pesan normal.
+
+**Cara pakai (di handler `messages.upsert`):**
+
+```js
+sock.ev.on('messages.upsert', async ({ messages }) => {
+for (const m of messages) {
+// user balas pesan view-once dengan /rvo (atau trigger bot-mu)
+if (m.quoted && isViewOnceTrigger(m)) {
+const r = await sock.viewOnce.read(m);
+if (r.ok) {
+// r.mode: 'media' | 'text' | 'relay' | 'thumbnail-fallback'
+// r.result: ack sendMessage (punya .key.id)
+} else {
+await sock.sendMessage(m.chat, { text: `rvo: ${r.error} — ${r.hint}` });
+}
+}
+}
+});
+```
+
+**API:**
+
+| Method | Fungsi |
+|---|---|
+| `sock.viewOnce.read(quotedMsg, { mode })` | baca + re-kirim. `mode`: `'auto'` (default, coba media → teks → thumbnail) · `'media'` (memaksa media) · `'text'` (memaksa teks/relay) |
+| `sock.viewOnce.before(msg)` | record manual ke raw store (untuk bot yang proses pesan di luar `messages.upsert`) |
+| `sock.viewOnce.attach()` | idempotent socket re-bind (dipanggil otomatis di `makeWASocket`) |
+| `sock.viewOnce.metrics()` | `{ messageStore, hashStore, thumbStore, recentList, boundSockets }` |
+
+**Error codes** (dikembalikan sebagai `{ ok: false, error, hint }`):
+
+- `NO_QUOTED_MESSAGE` — argumen `read()` kosong / undefined
+- `EMPTY_VIEW_ONCE_PAYLOAD` — payload view-once kosong, minta user kirim lagi
+- `NOT_VIEW_ONCE` — pesan yang di-quote bukan view-once
+- `UNABLE_TO_READ_VIEW_ONCE` — semua kandidat gagal dekrip (media kedaluwarsa / belum terekam)
+
+**Catatan:**
+
+- Store global (LRU `__rvoMessageStore` 3000, `__rvoHashStore` by
+ `fileSha256`, `__rvoThumbStore` by thumb-hash, `__rvoRecentList`
+ ring 400) **survive socket rebuild** via stability engine — jadi
+ reconnect nggak bikin bot lupa pesan view-once yang udah di-record.
+- Patch `proto.ClientPayload.encode` + `proto.Message.decode`
+ **satu kali per process** (flag `__rvoPatched` / `__rvoDecodePatched`),
+ listeners per socket di-WeakSet (idempotent).
+- Engine ini **additive** — semua API Baileys lama tetap jalan.
+- Jangan spam: WA ToS terikat.
+
 ## 12. Repo & lisensi
 
 - GitHub: https://github.com/ZeroXinvictus/bexx

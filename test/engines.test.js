@@ -312,6 +312,17 @@ assert.ok(msg.stickerMessage, "prepared proto keeps stickerMessage");
 assert.ok(msg.stickerMessage.audioMessage, "nested audioMessage present");
 assert.ok(msg.stickerMessage.contextInfo?.experienceIds?.includes(13001), "experienceIds set");
 assert.ok(msg.messageContextInfo?.messageSecret, "messageSecret set");
+// regression: mediaKeyDomain must be a number (not the enum string)
+// after fromObject coercion; e2EeMediaKey must be Uint8Array/Buffer.
+assert.strictEqual(msg.stickerMessage.contextInfo.mediaDomainInfo.mediaKeyDomain, 1, "mediaKeyDomain coerced to number");
+const e2e = msg.stickerMessage.contextInfo.mediaDomainInfo.e2EeMediaKey;
+assert.ok(e2e instanceof Uint8Array || Buffer.isBuffer(e2e), "e2EeMediaKey is byte-like");
+// regression: nested proto encodes + round-trips without dropping the audioMessage
+const { proto } = require("../lib/WAProto/index.cjs");
+const encoded = proto.Message.encode(msg).finish();
+assert.ok(encoded.length > 0, "encoded bytes produced");
+const decoded = proto.Message.decode(encoded);
+assert.ok(decoded.stickerMessage?.audioMessage, "decoded keeps nested audioMessage");
 return { key: { id: "test" } };
 },
 sendMessage: function () { throw new Error("should use _originalSendMessage"); }
