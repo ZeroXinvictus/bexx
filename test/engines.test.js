@@ -671,6 +671,41 @@ assert.ok(sections, t.name + " has unifiedResponse");
 }
 console.log("\u2713 rich NEW end-to-end (7 primitives \u2192 valid richResponseMessage)");
 }
+// 20) NEW MESSAGE BUILDERS — sendLiveLocation, sendGroupInvite, sendComment,
+// sendNewsletterAdminInvite, sendNewsletterFollowerInvite, sendQuestion
+{
+const { makeMessageBuilderEngine } = require("../lib/cjs/Engine/message-builder.js");
+const { EventEmitter } = require("node:events");
+const sent = [];
+const sock = {
+	ev: new EventEmitter(),
+	user: { id: "bot@s.whatsapp.net" },
+	sendMessage: async (jid, content, opts) => {
+		sent.push({ jid, keys: Object.keys(content) });
+		return { key: { id: "test" } };
+	},
+	groupMetadata: async () => ({ participants: [] }),
+	sendReceipt: async () => {}
+};
+const msg = makeMessageBuilderEngine(sock, {});
+await msg.sendLiveLocation("u@s.whatsapp.net", -6.2, 106.8, "Live");
+assert.ok(sent[sent.length - 1].keys.includes("liveLocationMessage"), "sendLiveLocation produces liveLocationMessage");
+await msg.sendGroupInvite("u@s.whatsapp.net", { groupJid: "g@g.us", inviteCode: "ABC" });
+assert.ok(sent[sent.length - 1].keys.includes("groupInviteMessage"), "sendGroupInvite produces groupInviteMessage");
+await msg.sendComment({ id: "x", remoteJid: "u@s.whatsapp.net" }, "Nice");
+assert.ok(sent[sent.length - 1].keys.includes("commentMessage"), "sendComment produces commentMessage");
+await msg.sendNewsletterAdminInvite("u@s.whatsapp.net", { newsletterJid: "nl@newsletter" });
+assert.ok(sent[sent.length - 1].keys.includes("newsletterAdminInviteMessage"), "sendNewsletterAdminInvite");
+await msg.sendNewsletterFollowerInvite("u@s.whatsapp.net", { newsletterJid: "nl@newsletter" });
+assert.ok(sent[sent.length - 1].keys.includes("newsletterFollowerInviteMessage"), "sendNewsletterFollowerInvite");
+await msg.sendQuestion("u@s.whatsapp.net", "Hello?");
+assert.ok(sent[sent.length - 1].keys.includes("questionMessage"), "sendQuestion produces questionMessage");
+// Error cases
+assert.throws(() => msg.sendGroupInvite("x", {}), /inviteCode is required/);
+assert.throws(() => msg.sendComment({ id: "x" }, "hi"), /remoteJid is required/);
+assert.throws(() => msg.sendQuestion("x", ""), /text is required/);
+console.log("\u2713 msg NEW (7 builders + error handling)");
+}
 console.log("\nAll engine self-tests passed.");
 })().catch(err => {
  console.error("SELF-TEST FAILED:", err);

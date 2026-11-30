@@ -192,6 +192,20 @@ pinMessage(key: { id: string; remoteJid?: string; fromMe?: boolean }): Promise<{
 unpinMessage(key: { id: string; remoteJid?: string; fromMe?: boolean }): Promise<{ key: { id: string } }>;
 readReceipt(jid: string, key: { id: string }, type?: string): Promise<void>;
 generateVCard(name: string, number: string, opts?: { org?: string; note?: string }): string;
+
+	// NEW builders (bexx 0.6.2+)
+	/** Send a live location (WA LiveLocationMessage). */
+	sendLiveLocation(jid: string, lat: number, lon: number, caption?: string, opts?: { accuracy?: number; duration?: number; jpegThumbnail?: unknown }): Promise<{ key: { id: string } }>;
+	/** Send a group invite (WA GroupInviteMessage). */
+	sendGroupInvite(jid: string, invite: { groupJid?: string; inviteCode: string; groupName?: string; expiration?: number; caption?: string; jpegThumbnail?: unknown }, opts?: Record<string, unknown>): Promise<{ key: { id: string } }>;
+	/** Comment on a message (WA CommentMessage). */
+	sendComment(key: { id: string; remoteJid?: string; jid?: string; fromMe?: boolean }, content: string | { text: string; opts?: Record<string, unknown> }): Promise<{ key: { id: string } }>;
+	/** Invite a newsletter admin (WA NewsletterAdminInviteMessage). */
+	sendNewsletterAdminInvite(jid: string, invite: { newsletterJid: string; newsletterName?: string; caption?: string; expiration?: number }, opts?: Record<string, unknown>): Promise<{ key: { id: string } }>;
+	/** Invite a newsletter follower (WA NewsletterFollowerInviteMessage). */
+	sendNewsletterFollowerInvite(jid: string, invite: { newsletterJid: string; newsletterName?: string; caption?: string }, opts?: Record<string, unknown>): Promise<{ key: { id: string } }>;
+	/** Send a question (WA QuestionMessage via FutureProofMessage wrapper). */
+	sendQuestion(jid: string, text: string, opts?: { contextInfo?: Record<string, unknown> }): Promise<{ key: { id: string } }>;
 }
 
 // ---- View-Once engine (sock.viewOnce) ----
