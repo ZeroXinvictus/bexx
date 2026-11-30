@@ -647,6 +647,30 @@ await mgr.closeAll();
 assert.strictEqual(mgr.size(), 0);
 console.log("✓ manager compact (2 sessions + 1 .rdb + stats + closeAll)");
 }
+// 19) RICH NEW PRIMITIVES — end-to-end build path
+{
+const { makeRichEngine } = require("../lib/cjs/Engine/rich.js");
+const { generateRichMessage } = require("../lib/cjs/Utils/rich-message.js");
+const r = makeRichEngine({ sendMessage: async () => ({ key: { id: "x" } }) }, {});
+// Each new primitive produces a valid richResponseMessage when built
+const tests = [
+{ name: "quickReplies", build: r.quickReplies(["A","B"]) },
+{ name: "progress", build: r.progress(42) },
+{ name: "toast", build: r.toast("Saved") },
+{ name: "steps", build: r.steps(["a","b","c"]) },
+{ name: "timeline", build: r.timeline([{time:"1",label:"x"}]) },
+{ name: "quote", build: r.quote("hi") },
+{ name: "accordion", build: r.accordion([{title:"a"}]) },
+];
+for (const t of tests) {
+const out = await generateRichMessage(t.build);
+const submsgs = out?.botForwardedMessage?.message?.richResponseMessage?.submessages;
+assert.ok(Array.isArray(submsgs) && submsgs.length > 0, t.name + " produces submessages");
+const sections = out?.botForwardedMessage?.message?.richResponseMessage?.unifiedResponse;
+assert.ok(sections, t.name + " has unifiedResponse");
+}
+console.log("\u2713 rich NEW end-to-end (7 primitives \u2192 valid richResponseMessage)");
+}
 console.log("\nAll engine self-tests passed.");
 })().catch(err => {
  console.error("SELF-TEST FAILED:", err);
