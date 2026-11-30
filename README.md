@@ -657,6 +657,59 @@ await sock.sendMessage(m.chat, { text: `rvo: ${r.error} — ${r.hint}` });
 - Engine ini **additive** — semua API Baileys lama tetap jalan.
 - Jangan spam: WA ToS terikat.
 
+## 11d. `useRoseDBAuthState` — compact encrypted session store
+
+Bexx ships a **single-file, encrypted, auto-pruned** session database as a
+drop-in replacement for `useMultiFileAuthState`:
+
+```js
+const bexx = require('bexx')
+const { state, saveCreds, security } = await bexx.useRoseDBAuthState({
+  sessionId: 'bot1',
+  ownerId: 'me',
+  file: './sessions/bot1.rdb', // one file, ~3 MB vs ~15 MB multi-file
+  encryptionKey: 'my-passphrase', // scrypt -> AES-256-GCM
+  maxPreKeys: 100,               // auto-prune to newest 100
+  autoCompact: true             // truncate on startup if > 3 MB
+})
+const sock = bexx.makeWASocket({
+  auth: state,
+  logger: pino({ level: 'silent' }),
+  printQRInTerminal: false
+})
+// call saveCreds() after every meaningful event (pairing, new key, etc.)
+
+// Security surface
+const stats = await security.stats()
+// { totalKeys, preKeys, sessions, senderKeys, appStateSyncKeys, fileBytes, locked, lockPath }
+await security.backup('./backup.enc')        // AES-256-GCM encrypted snapshot
+await security.restore('./backup.enc')
+await security.rotateKey('new-passphrase')
+await security.prune(50)                     // drop oldest pre-keys beyond 50
+await security.checkpoint()                  // force flush
+await security.close()                       // release process lock
+```
+
+**Properties:**
+
+- **Single file** — no per-key JSON files, no auth/ dir to sync.
+- **Encrypted at rest** — AES-256-GCM, key derived via `scrypt` from a
+ passphrase (or a raw 32-byte Buffer).
+- **Auto-prune** — pre-keys are capped to the newest `maxPreKeys`
+ (default 100). Older ones are dropped on open.
+- **Auto-compact** — if the file exceeds `compactThresholdBytes`
+ (default 3 MB), it is re-flushed to its live size on open.
+- **Process lock** — a `.<sessionId>.lock` file (0o600) prevents two
+ processes from owning the same session. Stale locks (dead PID or > 5 min)
+ are auto-reclaimed.
+- **Atomic writes** — every flush goes to a `.tmp.<pid>` file, fsync,
+ then `rename` over the target. No corruption on crash.
+- **No external deps** — pure `node:crypto` + `node:fs`, so bexx stays
+ portable on Termux / VPS / Pterodactyl.
+
+`state` is drop-in compatible with `useMultiFileAuthState` (same
+`{ creds, keys }` shape, same `keys.get/set/delete` signatures).
+
 ## 12. Repo & lisensi
 
 - GitHub: https://github.com/ZeroXinvictus/bexx

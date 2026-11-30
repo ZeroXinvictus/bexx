@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.1 — view-once engine + audio-sticker proto fix
+## 0.6.1 — view-once engine + audio-sticker proto fix + compact session store + new rich primitives
 
 - New **`sock.viewOnce`** engine: captures raw proto snapshot of
  "view-once" (sekali lihat) payloads at `proto.Message.decode` time
@@ -37,6 +37,45 @@
   Self-test #11 now asserts the nested proto round-trips through
   `proto.Message.encode` + `decode` without dropping the
   `audioMessage` field.
+
+- **`useRoseDBAuthState` — compact encrypted session store** (new).
+ A single-file, AES-256-GCM encrypted, auto-pruned session database
+ that drops in where `useMultiFileAuthState` was used. ~3 MB vs
+ ~15 MB multi-file. Features:
+ - `file` — one encrypted `.rdb` file (no auth/ dir)
+ - `encryptionKey` — passphrase (scrypt) or 32-byte Buffer
+ - `maxPreKeys` — auto-prunes to newest N (default 100)
+ - `autoCompact` — truncates on open if file exceeds
+   `compactThresholdBytes` (default 3 MB)
+ - process lock (`.<sessionId>.lock`, 0o600, stale auto-reclaim)
+ - atomic writes (tmp + fsync + rename)
+ - `security.backup(file)` / `security.restore(file)` — encrypted
+   snapshot / restore
+ - `security.rotateKey(newKey)` — rotate the AES master key
+ - `security.stats()` — `{ totalKeys, preKeys, sessions,
+   senderKeys, appStateSyncKeys, fileBytes, locked, lockPath }`
+ - `security.close()` — release the process lock
+ - `security.fingerprint()` — sha256 of host+platform+arch+node+session
+ Pure `node:crypto` + `node:fs`, no external deps — bexx stays
+ portable on Termux / VPS / Pterodactyl.
+
+- **7 new rich primitives** (`sock.rich`, bexx 0.6.1+):
+ - `quickReplies(items)` — tappable chip row above the footer CTA
+ (`GenAIQuickReplyChip`)
+ - `progress(value | { value, label, indeterminate })` — loading bar
+ (`GenAIProgressPrimitive`)
+ - `toast(msg | { message, type, durationMs })` — notification banner
+ (`GenAIToastPrimitive`)
+ - `steps(labels | { steps, currentIndex })` — wizard / step indicator
+ (`GenAIStepIndicatorPrimitive`)
+ - `timeline(events)` — event list (`GenAITimelinePrimitive`)
+ - `quote(text | { text, author, source, url })` — callout block
+ (`GenAIQuoteBlockPrimitive`)
+ - `accordion(sections)` — collapsible sections
+ (`GenAIAccordionPrimitive`)
+ All 7 are wired into `rich.card(...)` pass-through and have presets
+ (`presets.quickReplies`, `presets.progress`, `presets.steps`,
+ `presets.timeline`).
 
 ## 0.4.1 — stability anti-spam (no reconnect on fresh pairing)
 

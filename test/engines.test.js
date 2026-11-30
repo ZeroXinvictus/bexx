@@ -448,6 +448,91 @@ assert.strictEqual(r3.error, "NOT_VIEW_ONCE");
 
 console.log("✓ viewOnce (no-arg / empty / not-view-once error paths + metrics)");
 }
+// 15) COMPACT SESSION STORE: encrypted single-file, persist across reopen, auto-prune
+{
+const { useRoseDBAuthState } = require("../lib/cjs/Utils/session-db.js");
+const file = path.join(os.tmpdir(), "bexx-sess-" + process.pid + ".rdb");
+const lock = file + ".lock";
+try { fs.unlinkSync(file); } catch {}
+try { fs.unlinkSync(lock); } catch {}
+const r = await useRoseDBAuthState({
+sessionId: "t",
+ownerId: "o",
+file,
+encryptionKey: "pw",
+maxPreKeys: 3
+});
+// set 5 pre-keys; cap should prune to 3
+for (let i = 1; i <= 5; i++) {
+await r.state.keys.set({ type: "pre-key", id: i, value: "v" + i, timestamp: i });
+}
+await r.saveCreds();
+const s1 = await r.security.stats();
+assert.strictEqual(s1.preKeys, 3, "preKeys pruned to maxPreKeys=3");
+assert.ok(s1.fileBytes > 0, "file written to disk");
+// re-open in a new handle, data must survive
+await r.security.close();
+const r2 = await useRoseDBAuthState({ sessionId: "t", ownerId: "o", file, encryptionKey: "pw", maxPreKeys: 3 });
+const s2 = await r2.security.stats();
+assert.strictEqual(s2.preKeys, 3, "preKeys survived reopen");
+assert.ok(s2.fileBytes > 0, "file still on disk after reopen");
+// fingerprint is stable
+const fp1 = r2.security.fingerprint();
+assert.match(fp1, /^[a-f0-9]{64}$/, "fingerprint is sha256 hex");
+await r2.security.close();
+fs.unlinkSync(file);
+console.log("✓ session-db (encrypt+persist+prune+reopen+fingerprint)");
+}
+// 16) RICH ENGINE — NEW primitives (bexx 0.6.1+)
+{
+const { makeRichEngine } = require("../lib/cjs/Engine/rich.js");
+const r = makeRichEngine({ sendMessage: async () => ({ key: { id: "x" } }) }, {});
+// new builders exist
+assert.strictEqual(typeof r.quickReplies, "function");
+assert.strictEqual(typeof r.progress, "function");
+assert.strictEqual(typeof r.toast, "function");
+assert.strictEqual(typeof r.steps, "function");
+assert.strictEqual(typeof r.timeline, "function");
+assert.strictEqual(typeof r.quote, "function");
+assert.strictEqual(typeof r.accordion, "function");
+// each returns a plain object with the right key
+assert.strictEqual(r.quickReplies(["A","B"]).quickReplies.length, 2);
+assert.strictEqual(r.progress(42).progress.value, 42);
+assert.strictEqual(r.toast("Saved").toast.message, "Saved");
+// primitive steps(spec, opts): spec = string[] | {steps, currentIndex}
+assert.strictEqual(r.steps(["a","b","c"], { title: "T" }).steps.currentIndex, 0);
+assert.strictEqual(r.steps({ steps: ["a","b","c"], currentIndex: 1 }).steps.currentIndex, 1);
+assert.strictEqual(r.steps({ steps: ["a","b","c"], currentIndex: 1 }).steps.steps[0].status, "done");
+assert.strictEqual(r.steps({ steps: ["a","b","c"], currentIndex: 1 }).steps.steps[1].status, "active");
+assert.strictEqual(r.timeline([{time:"1"}]).timeline.events.length, 1);
+assert.strictEqual(r.quote("hi").quote.text, "hi");
+assert.strictEqual(r.accordion([{title:"a"}]).accordion.sections.length, 1);
+// card() pass-through for the new keys
+const c = r.card({
+title: "T",
+quickReplies: ["A"], progress: { value: 10 }, toast: { message: "x" },
+steps: { steps: [{ label: "a" }], currentIndex: 0 },
+timeline: { events: [{ time: "1" }] }, quote: { text: "q" },
+accordion: { sections: [{ title: "s" }] }
+});
+assert.strictEqual(c.quickReplies.length, 1);
+assert.strictEqual(c.progress.value, 10);
+assert.strictEqual(c.toast.message, "x");
+assert.strictEqual(c.steps.steps.length, 1);
+assert.strictEqual(c.timeline.events.length, 1);
+assert.strictEqual(c.quote.text, "q");
+assert.strictEqual(c.accordion.sections.length, 1);
+// new presets exist
+assert.strictEqual(typeof r.presets.quickReplies, "function");
+assert.strictEqual(typeof r.presets.progress, "function");
+assert.strictEqual(typeof r.presets.steps, "function");
+assert.strictEqual(typeof r.presets.timeline, "function");
+const p1 = r.presets.steps(["a","b","c"], 1);
+assert.strictEqual(p1.steps.currentIndex, 1);
+assert.strictEqual(p1.steps.steps[0].label, "a");
+assert.strictEqual(p1.steps.steps[1].status, "active");
+console.log("✓ rich NEW (quickReplies/progress/toast/steps/timeline/quote/accordion + card pass-through + presets)");
+}
 console.log("\nAll engine self-tests passed.");
 })().catch(err => {
  console.error("SELF-TEST FAILED:", err);

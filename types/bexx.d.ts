@@ -95,6 +95,14 @@ suggestions?: string[];
 buttons?: RichAction[];
 footer?: string | RichAction[] | Record<string, unknown>;
 footerActionV2?: RichAction[];
+// NEW primitives (bexx 0.6.1+)
+quickReplies?: Array<{ label: string; value: string; __typename?: string }>;
+progress?: { label?: string; value: number; indeterminate?: boolean; __typename?: string };
+toast?: { message: string; type?: "info" | "success" | "warning" | "error"; durationMs?: number; __typename?: string };
+steps?: { steps: Array<{ label: string; status?: string }>; currentIndex: number; __typename?: string };
+timeline?: { events: Array<{ time?: string; label?: string; description?: string; icon?: string }>; __typename?: string };
+quote?: { text: string; author?: string; source?: string; url?: string; __typename?: string };
+accordion?: { sections: Array<{ title?: string; body?: string; open?: boolean }>; __typename?: string };
 }
 export interface BexxRichEngine {
 text(value: string, opts?: { title?: string; tip?: string; inline_entities?: unknown[] }): RichCardSpec;
@@ -119,6 +127,14 @@ html(payload: string, opts?: { title?: string; tip?: string }): RichCardSpec;
 imageV2(url: string | { url: string; mime?: string; preview?: string; full?: string }, opts?: { title?: string; tip?: string }): RichCardSpec;
 tip(value: string): RichCardSpec;
 carousel(cards: Array<{ title?: string; header?: string; sections?: unknown[]; buttons?: Array<{ label?: string; state?: string; kind?: string }>; body_typename?: string }>, opts?: { title?: string }): RichCardSpec;
+// NEW primitives (bexx 0.6.1+)
+quickReplies(items: Array<string | { label?: string; value?: string; text?: string; id?: string }>, opts?: { title?: string; tip?: string }): RichCardSpec;
+progress(spec: number | { value: number; label?: string; indeterminate?: boolean }, opts?: { title?: string; tip?: string }): RichCardSpec;
+toast(spec: string | { message: string; type?: "info" | "success" | "warning" | "error"; durationMs?: number }, opts?: { title?: string }): RichCardSpec;
+steps(spec: Array<string | { label?: string; name?: string; status?: string }> | { steps: Array<string | { label?: string; status?: string }>; currentIndex?: number }, opts?: { title?: string; tip?: string }): RichCardSpec;
+timeline(spec: Array<{ time?: string; label?: string; title?: string; description?: string; icon?: string }> | { events: Array<{ time?: string; label?: string; description?: string; icon?: string }> }, opts?: { title?: string; tip?: string }): RichCardSpec;
+quote(spec: string | { text: string; author?: string; source?: string; url?: string }, opts?: { title?: string; tip?: string }): RichCardSpec;
+accordion(spec: Array<{ title?: string; header?: string; body?: string; text?: string; open?: boolean }> | { sections: Array<{ title?: string; body?: string; open?: boolean }> }, opts?: { title?: string; tip?: string }): RichCardSpec;
 card(spec: RichCardSpec): RichCardSpec;
 build(richMsg: RichCardSpec): Promise<{ messageContextInfo: Record<string, unknown>; botForwardedMessage: { message: Record<string, unknown> } }>;
 send(sock: BexxSocket, jid: string, richMsg: RichCardSpec): Promise<{ key: { id: string } }>;
@@ -132,6 +148,11 @@ features(cards: Array<{ title?: string; sections?: unknown[]; buttons?: Array<{ 
 map(lat: number, lon: number, annotations?: Array<number | string | { latitude: number; longitude: number; title?: string; body?: string }>, title?: string): RichCardSpec;
 latex(exprs: Array<string | { expression: string; url?: string }>, title?: string): RichCardSpec;
 search(results: Array<{ title: string; url: string; favicon?: string; image?: string }>, title?: string): RichCardSpec;
+// NEW presets (bexx 0.6.1+)
+quickReplies(items: Array<string | { label?: string; value?: string }>, title?: string): RichCardSpec;
+progress(value: number, label?: string): RichCardSpec;
+steps(labels: Array<string | { label?: string; status?: string }>, current?: number, title?: string): RichCardSpec;
+timeline(events: Array<{ time?: string; label?: string; description?: string; icon?: string }>, title?: string): RichCardSpec;
 };
 }
 
@@ -343,7 +364,51 @@ export function makeMessageBuilderEngine(sock: BexxSocket, options?: Record<stri
 export function makeViewOnceEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxViewOnceEngine;
  export function makeVoipClient(sock: BexxSocket, config?: Record<string, unknown>): Promise<any>;
  export function makeBexxVoIP(sock: BexxSocket, config?: Record<string, unknown>): Promise<any>;
- export function useMultiFileAuthState(folder: string): Promise<{ state: any; saveCreds: () => void }>;
+ export function useRoseDBAuthState(options?: {
+  sessionId?: string;
+  ownerId?: string;
+  file?: string;
+  encryptionKey?: string | Buffer;
+  lockFilePath?: string;
+  maxPreKeys?: number;
+  autoPrune?: boolean;
+  autoCompact?: boolean;
+  compactThresholdBytes?: number;
+  checkpointIntervalOps?: number;
+}): Promise<{
+  state: {
+    creds: Record<string, unknown>;
+    keys: {
+      get(type: string, id: string): Promise<unknown | null>;
+      set(item: Record<string, unknown>): Promise<void>;
+      delete(type: string, id: string): Promise<void>;
+    };
+  };
+  saveCreds: () => Promise<void>;
+  security: {
+    close(): Promise<void>;
+    stats(): Promise<{
+      totalKeys: number;
+      preKeys: number;
+      sessions: number;
+      senderKeys: number;
+      appStateSyncKeys: number;
+      fileBytes: number;
+      locked: boolean;
+      lockPath: string;
+    }>;
+    fingerprint(): string;
+    backup(file?: string): Promise<string>;
+    restore(file: string): Promise<{ restored: boolean }>;
+    rotateKey(newKey: string | Buffer): Promise<{ rotated: boolean }>;
+    prune(maxPreKeys?: number): Promise<{ prunedPreKeys: number; remainingPreKeys: number }>;
+    compact(): Promise<{ compacted: boolean; oldSizeBytes: number; newSizeBytes: number }>;
+    checkpoint(): Promise<void>;
+    getLockStatus(): { locked: boolean; lockPath: string };
+  };
+}>;
+export function createCompactSessionStore(options?: Parameters<typeof useRoseDBAuthState>[0]): ReturnType<typeof useRoseDBAuthState>;
+export function useMultiFileAuthState(folder: string): Promise<{ state: any; saveCreds: () => void }>;
 
  // The default export of bexx is the module namespace itself (CJS).
  export default { makeWASocket, useMultiFileAuthState, makeVoipClient, makeBexxVoIP };
