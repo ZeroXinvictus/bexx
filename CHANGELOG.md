@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0 — @fidzzcodex/bexx
+
+- Package renamed `bexx` → `@fidzzcodex/bexx`; repository moved to `fidzzcodex/bexx`. Update imports: `require('@fidzzcodex/bexx')`.
+- Fix: `hkdf` / `md5` were async getters used synchronously, which broke the Noise handshake (`hkdf is not a function`) and media key derivation. Now synchronous via `node:crypto`.
+- Fix: `LT_HASH_ANTI_TAMPERING` was an async getter used synchronously in app-state sync. Reimplemented in JS (verified against the rust bridge).
+- Fix: `initAuthCreds` generated Node `KeyObject` pairs (`publicKey`/`privateKey`) instead of bexx key pairs, set `me` prematurely (forcing login instead of registration) and stored `advSecretKey` as a Buffer instead of base64.
+- Fix: WAM metrics flush timer kept the process alive forever; now `unref`'d and stoppable via `sock.wam.stop()`.
+- Test: new mock WA server handshake test (`test/handshake.test.js`); `npm test` now exits cleanly.
+- Repo hygiene: lock files untracked.
+
 ## Unreleased — audit against the official Baileys v7 reference
 
 Removed (verified non-functional against the bundled WAProto):

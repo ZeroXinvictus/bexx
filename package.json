@@ -1,6 +1,6 @@
 {
-  "name": "bexx",
-  "version": "0.8.1",
+  "name": "@fidzzcodex/bexx",
+  "version": "1.0.0",
   "description": "WhatsApp Web API for Node.js with CommonJS support, WAProto access, VoIP calling, SQLite store, multi-session coordinators, fake server for testing, and advanced engines (presence, chat modification, sticker packs, payments, WAM metrics, media pipeline).",
   "keywords": [
     "whatsapp",
@@ -25,13 +25,13 @@
     "protobuf",
     "commonjs"
   ],
-  "homepage": "https://github.com/ZeroXinvictus/bexx",
+  "homepage": "https://github.com/fidzzcodex/bexx",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ZeroXinvictus/bexx.git"
+    "url": "https://github.com/fidzzcodex/bexx.git"
   },
   "license": "MIT",
-  "author": "ZeroXinvictus",
+  "author": "fidzzcodex",
   "main": "./lib/index.js",
   "types": "./types/bexx.d.ts",
   "files": [
@@ -83,7 +83,7 @@
     "node": ">=20.0.0"
   },
   "bugs": {
-    "url": "https://github.com/ZeroXinvictus/bexx/issues"
+    "url": "https://github.com/fidzzcodex/bexx/issues"
   },
   "exports": {
     ".": {

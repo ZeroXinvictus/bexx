@@ -5,7 +5,7 @@
 // surface here. We type the bexx-specific engines that bexx attaches to the
 // socket plus the top-level factory, and fall back to `any` for the rest.
 //
-// Install consumers: `import * as bexx from "bexx"` or `require("bexx")`.
+// Install consumers: `import * as bexx from "@fidzzcodex/bexx"` or `require("@fidzzcodex/bexx")`.
 // Add this file via `types` in bexx's package.json.
 
 declare module "bexx" {

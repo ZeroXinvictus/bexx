@@ -1,4 +1,4 @@
-# bexx
+# @fidzzcodex/bexx
 
 Production extensions layer for a Baileys fork. Adds developer tooling and
 reliability engines that Baileys core does not ship:
@@ -25,15 +25,15 @@ API keep working. Engines are wired only when you use them.
 ## Install
 
 ```bash
-npm install bexx            # registry
+npm install @fidzzcodex/bexx            # registry
 # or, from source:
-npm install github:ZeroXinvictus/bexx#main
+npm install github:fidzzcodex/bexx#main
 ```
 
 ## Pairing (bexx-native, no custom code)
 
 ```js
-const bexx = require("bexx");
+const bexx = require("@fidzzcodex/bexx");
 
 const auth = await bexx.useMultiFileAuthState("./auth");
 const sock = bexx.makeWASocket({
