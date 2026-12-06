@@ -12,7 +12,7 @@ const files = []
   for (const e of fs.readdirSync(d, { withFileTypes: true })) {
     const p = path.join(d, e.name)
     if (e.isDirectory()) collect(p)
-    else if (e.name.endsWith('.js') && !p.includes('WAProto')) files.push(p)
+    else if (e.name.endsWith('.js') && !p.includes('WAProto') && !p.includes('worker-modules')) files.push(p)
   }
 })(ROOT)
 
