@@ -3,3 +3,6 @@ node_modules/
 .DS_Store
 auth-state/
 .bexx-sessions/
+
+*.lock
+.wa-sessions/

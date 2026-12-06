@@ -130,6 +130,7 @@ const bexx = require("../lib/index.js");
  console.log("✓ replyStatus + BotCapabilityType.PROGRESS_INDICATOR");
 
  console.log("\nAll engine self-tests passed.");
+ process.exit(0);
 })().catch(err => {
  console.error("SELF-TEST FAILED:", err);
  process.exit(1);
