@@ -1,7 +1,7 @@
 {
   "name": "bexx",
-  "version": "0.7.0",
-  "description": "WhatsApp Web API for Node.js with CommonJS support, WAProto access, Bexx VoIP wrapper, scheduled-message & status-reply helpers.",
+  "version": "0.8.0",
+  "description": "WhatsApp Web API for Node.js with CommonJS support, WAProto access, VoIP calling, SQLite store, multi-session coordinators, fake server for testing, and advanced engines (presence, chat modification, sticker packs, payments, WAM metrics, media pipeline).",
   "keywords": [
     "whatsapp",
     "baileys",
@@ -9,21 +9,30 @@
     "whatsapp-web",
     "bot",
     "voip",
+    "calling",
     "newsletter",
     "scheduled-messages",
     "status-reply",
-    "a2ui",
-    "bloks-widget",
+    "sqlite",
+    "multi-session",
+    "testing",
+    "fake-server",
+    "presence",
+    "chat-modification",
+    "sticker-pack",
+    "payments",
+    "wam",
+    "media-pipeline",
     "protobuf",
     "commonjs"
   ],
-  "homepage": "https://github.com/ZarOffc11/bexx",
+  "homepage": "https://github.com/ZeroXinvictus/bexx",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ZarOffc11/bexx.git"
+    "url": "https://github.com/ZeroXinvictus/bexx.git"
   },
   "license": "MIT",
-  "author": "ZarOffc11",
+  "author": "ZeroXinvictus",
   "main": "./lib/index.js",
   "types": "./types/bexx.d.ts",
   "files": [
@@ -42,6 +51,7 @@
     "@hapi/boom": "^10.0.1",
     "@hapi/hoek": "^11.0.7",
     "async-mutex": "^0.5.0",
+    "better-sqlite3": "^9.6.0",
     "libsignal": "^6.0.0",
     "link-preview-js": "^6.0.1",
     "long": "^5.3.2",
@@ -74,7 +84,7 @@
     "node": ">=20.0.0"
   },
   "bugs": {
-    "url": "https://github.com/ZarOffc11/bexx/issues"
+    "url": "https://github.com/ZeroXinvictus/bexx/issues"
   },
   "exports": {
     ".": {
@@ -98,8 +108,9 @@
     "access": "public"
   },
   "contributors": [
-    "ZarOffc11",
-    "WhiskeySockets/Baileys contributors"
+    "ZeroXinvictus",
+    "WhiskeySockets/Baileys contributors",
+    "vinikjkkj/zapo contributors"
   ],
   "type": "commonjs",
   "optionalDependencies": {

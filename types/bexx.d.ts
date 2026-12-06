@@ -21,7 +21,7 @@ declare module "bexx" {
  [k: string]: unknown;
 }
 
- // ---- engines attached to the socket (bexx-native, additive) ----
+// ---- engines attached to the socket (bexx-native, additive) ----
 
  export interface BexxQueue {
  send(jid: string, content: WAMessageContent | string, options?: {
@@ -54,188 +54,7 @@ declare module "bexx" {
  ): Promise<{ key: { id: string }; [k: string]: unknown }>;
 }
 
- // ---- Rich / GenAI message builders (sock.rich) ----
-export type RichMediaSource = Buffer | Uint8Array | NodeJS.ReadableStream | string;
-export interface RichAction {
-label?: string;
-url?: string;
-type?: string;
-cta_text?: string;
-cta_type?: string;
-cta_url?: string;
-}
-export interface RichProduct {
-title: string;
-brand?: string;
-price?: string;
-sale_price?: string;
-product_url?: string;
-image?: string;
-}
-export interface RichCardSpec {
-text?: string;
-title?: string;
-response_id?: string;
-tip?: string;
-inline_entities?: unknown[];
-code?: string | { language?: string; code: string };
-table?: { title?: string; rows: unknown[][] };
-html?: string;
-image?: string;
-images?: string[];
-imageV2?: string | { url: string; mime?: string; preview?: string; full?: string };
-hscroll?: unknown[];
-video?: string;
-product?: RichProduct;
-products?: RichProduct[];
-post?: unknown[];
-reels?: unknown[];
-sources?: unknown[];
-suggestions?: string[];
-buttons?: RichAction[];
-footer?: string | RichAction[] | Record<string, unknown>;
-footerActionV2?: RichAction[];
-// NEW primitives (bexx 0.6.1+)
-quickReplies?: Array<{ label: string; value: string; __typename?: string }>;
-progress?: { label?: string; value: number; indeterminate?: boolean; __typename?: string };
-toast?: { message: string; type?: "info" | "success" | "warning" | "error"; durationMs?: number; __typename?: string };
-steps?: { steps: Array<{ label: string; status?: string }>; currentIndex: number; __typename?: string };
-timeline?: { events: Array<{ time?: string; label?: string; description?: string; icon?: string }>; __typename?: string };
-quote?: { text: string; author?: string; source?: string; url?: string; __typename?: string };
-accordion?: { sections: Array<{ title?: string; body?: string; open?: boolean }>; __typename?: string };
-}
-export interface BexxRichEngine {
-text(value: string, opts?: { title?: string; tip?: string; inline_entities?: unknown[] }): RichCardSpec;
-code(body: string, opts?: { language?: string; title?: string; tip?: string }): RichCardSpec;
-image(url: string, opts?: { title?: string; tip?: string }): RichCardSpec;
-gallery(urls: string[], opts?: { title?: string; tip?: string }): RichCardSpec;
-table(headers: unknown[], rows: unknown[][], opts?: { title?: string; tip?: string }): RichCardSpec;
-product(p: RichProduct, opts?: { title?: string; tip?: string }): RichCardSpec;
-products(items: RichProduct[], opts?: { title?: string; tip?: string }): RichCardSpec;
-buttons(items: RichAction[], opts?: { title?: string; tip?: string }): RichCardSpec;
-latex(items: Array<{ expression: string; url?: string; width?: number; height?: number; font_height?: number; image_top_padding?: number }>, opts?: { title?: string; tip?: string }): RichCardSpec;
-map(spec: { center?: { lat: number; lon: number } | string; annotations?: Array<{ latitude: number; longitude: number; title?: string; body?: string; annotationNumber?: number }>; latDelta?: number; lonDelta?: number; showInfoList?: boolean; centerZoomLevel?: number }, opts?: { title?: string; tip?: string }): RichCardSpec;
-dynamic(spec: { url: string; type?: "IMAGE" | "GIF"; loopCount?: number }, opts?: { title?: string; tip?: string }): RichCardSpec;
-inlineImage(spec: { url: string; text?: string; mime_type?: string }, opts?: { title?: string; tip?: string }): RichCardSpec;
-search(items: Array<{ title: string; url: string; favicon?: string; image?: string; mime_type?: string }>, opts?: { title?: string; tip?: string }): RichCardSpec;
-suggestions(items: string[], opts?: { title?: string; tip?: string }): RichCardSpec;
-sources(items: unknown[], opts?: { title?: string; tip?: string }): RichCardSpec;
-video(url: string, opts?: { title?: string; tip?: string }): RichCardSpec;
-post(items: unknown[], opts?: { title?: string; tip?: string }): RichCardSpec;
-reels(items: unknown[], opts?: { title?: string; tip?: string }): RichCardSpec;
-html(payload: string, opts?: { title?: string; tip?: string }): RichCardSpec;
-imageV2(url: string | { url: string; mime?: string; preview?: string; full?: string }, opts?: { title?: string; tip?: string }): RichCardSpec;
-tip(value: string): RichCardSpec;
-carousel(cards: Array<{ title?: string; header?: string; sections?: unknown[]; buttons?: Array<{ label?: string; state?: string; kind?: string }>; body_typename?: string }>, opts?: { title?: string }): RichCardSpec;
-// NEW primitives (bexx 0.6.1+)
-quickReplies(items: Array<string | { label?: string; value?: string; text?: string; id?: string }>, opts?: { title?: string; tip?: string }): RichCardSpec;
-progress(spec: number | { value: number; label?: string; indeterminate?: boolean }, opts?: { title?: string; tip?: string }): RichCardSpec;
-toast(spec: string | { message: string; type?: "info" | "success" | "warning" | "error"; durationMs?: number }, opts?: { title?: string }): RichCardSpec;
-steps(spec: Array<string | { label?: string; name?: string; status?: string }> | { steps: Array<string | { label?: string; status?: string }>; currentIndex?: number }, opts?: { title?: string; tip?: string }): RichCardSpec;
-timeline(spec: Array<{ time?: string; label?: string; title?: string; description?: string; icon?: string }> | { events: Array<{ time?: string; label?: string; description?: string; icon?: string }> }, opts?: { title?: string; tip?: string }): RichCardSpec;
-quote(spec: string | { text: string; author?: string; source?: string; url?: string }, opts?: { title?: string; tip?: string }): RichCardSpec;
-accordion(spec: Array<{ title?: string; header?: string; body?: string; text?: string; open?: boolean }> | { sections: Array<{ title?: string; body?: string; open?: boolean }> }, opts?: { title?: string; tip?: string }): RichCardSpec;
-card(spec: RichCardSpec): RichCardSpec;
-build(richMsg: RichCardSpec): Promise<{ messageContextInfo: Record<string, unknown>; botForwardedMessage: { message: Record<string, unknown> } }>;
-send(sock: BexxSocket, jid: string, richMsg: RichCardSpec): Promise<{ key: { id: string } }>;
-presets: {
-hello(): RichCardSpec;
-code(body: string, lang?: string): RichCardSpec;
-product(p: RichProduct): RichCardSpec;
-gallery(urls: string[], title?: string): RichCardSpec;
-shop(items: RichProduct[], title?: string): RichCardSpec;
-features(cards: Array<{ title?: string; sections?: unknown[]; buttons?: Array<{ label?: string }> }>, title?: string): RichCardSpec;
-map(lat: number, lon: number, annotations?: Array<number | string | { latitude: number; longitude: number; title?: string; body?: string }>, title?: string): RichCardSpec;
-latex(exprs: Array<string | { expression: string; url?: string }>, title?: string): RichCardSpec;
-search(results: Array<{ title: string; url: string; favicon?: string; image?: string }>, title?: string): RichCardSpec;
-// NEW presets (bexx 0.6.1+)
-quickReplies(items: Array<string | { label?: string; value?: string }>, title?: string): RichCardSpec;
-progress(value: number, label?: string): RichCardSpec;
-steps(labels: Array<string | { label?: string; status?: string }>, current?: number, title?: string): RichCardSpec;
-timeline(events: Array<{ time?: string; label?: string; description?: string; icon?: string }>, title?: string): RichCardSpec;
-};
-}
-
-// ---- Audio (sound) sticker engine (sock.audioSticker) ----
-export interface AudioStickerSources {
-sticker: RichMediaSource;
-audio: RichMediaSource;
-}
-export interface AudioStickerResult {
-ok: boolean;
-size: number;
-seconds: number | null;
-key?: { id: string };
-}
-export interface BexxAudioStickerEngine {
-send(
-jid: string,
-sources: AudioStickerSources,
-options?: { seconds?: number; isAnimated?: boolean }
-): Promise<AudioStickerResult>;
-}
-
-// ---- Message builder engine (sock.msg) ----
-export interface BexxMessageBuilderEngine {
-sendPoll(jid: string, name: string, options: Array<string | { text?: string; label?: string; locality?: string }>, opts?: Record<string, unknown>): Promise<{ key: { id: string } }>;
-react(key: { remoteJid?: string; id: string; fromMe?: boolean }, reaction?: string): Promise<{ key: { id: string } }>;
-edit(key: { remoteJid?: string; id: string; fromMe?: boolean }, text: string): Promise<{ key: { id: string } }>;
-sendContact(jid: string, name: string, number: string, opts?: { org?: string; note?: string }): Promise<{ key: { id: string } }>;
-sendLocation(jid: string, lat: number, lon: number, label?: string, description?: string, opts?: Record<string, unknown>): Promise<{ key: { id: string } }>;
-sendOrder(jid: string, items: Array<{ productId?: string; price?: number; quantity?: number; img?: unknown; productName?: string }>, currency?: string, note?: string, opts?: Record<string, unknown>): Promise<{ key: { id: string } }>;
-sendPayment(jid: string, amount: number, currency?: string, note?: string, opts?: Record<string, unknown>): Promise<{ key: { id: string } }>;
-sendButtons(jid: string, text: string, buttons: Array<string | { text?: string; label?: string; id?: string; type?: number }>, opts?: { footer?: string }): Promise<{ key: { id: string } }>;
-sendList(jid: string, title: string, sections: Array<{ title?: string; rows: Array<string | { rowId?: string; id?: string; title?: string; description?: string }> }>, opts?: Record<string, unknown>): Promise<{ key: { id: string } }>;
-sendMessageWithQuote(jid: string, content: Record<string, unknown>, quotedKey: { id: string; remoteJid?: string; fromMe?: boolean }, opts?: Record<string, unknown>): Promise<{ key: { id: string } }>;
-getGroupMembers(jid: string): Promise<Array<{ id: string; jid?: string; lid?: string; promotedTimestamp?: number }>>;
-pinMessage(key: { id: string; remoteJid?: string; fromMe?: boolean }): Promise<{ key: { id: string } }>;
-unpinMessage(key: { id: string; remoteJid?: string; fromMe?: boolean }): Promise<{ key: { id: string } }>;
-readReceipt(jid: string, key: { id: string }, type?: string): Promise<void>;
-generateVCard(name: string, number: string, opts?: { org?: string; note?: string }): string;
-
-	// NEW builders (bexx 0.6.2+)
-	/** Send a live location (WA LiveLocationMessage). */
-	sendLiveLocation(jid: string, lat: number, lon: number, caption?: string, opts?: { accuracy?: number; duration?: number; jpegThumbnail?: unknown }): Promise<{ key: { id: string } }>;
-	/** Send a group invite (WA GroupInviteMessage). */
-	sendGroupInvite(jid: string, invite: { groupJid?: string; inviteCode: string; groupName?: string; expiration?: number; caption?: string; jpegThumbnail?: unknown }, opts?: Record<string, unknown>): Promise<{ key: { id: string } }>;
-	/** Comment on a message (WA CommentMessage). */
-	sendComment(key: { id: string; remoteJid?: string; jid?: string; fromMe?: boolean }, content: string | { text: string; opts?: Record<string, unknown> }): Promise<{ key: { id: string } }>;
-	/** Invite a newsletter admin (WA NewsletterAdminInviteMessage). */
-	sendNewsletterAdminInvite(jid: string, invite: { newsletterJid: string; newsletterName?: string; caption?: string; expiration?: number }, opts?: Record<string, unknown>): Promise<{ key: { id: string } }>;
-	/** Invite a newsletter follower (WA NewsletterFollowerInviteMessage). */
-	sendNewsletterFollowerInvite(jid: string, invite: { newsletterJid: string; newsletterName?: string; caption?: string }, opts?: Record<string, unknown>): Promise<{ key: { id: string } }>;
-	/** Send a question (WA QuestionMessage via FutureProofMessage wrapper). */
-	sendQuestion(jid: string, text: string, opts?: { contextInfo?: Record<string, unknown> }): Promise<{ key: { id: string } }>;
-}
-
-// ---- View-Once engine (sock.viewOnce) ----
-export interface BexxViewOnceReadResult {
-ok: boolean;
-mode?: "media" | "text" | "relay" | "thumbnail-fallback";
-type?: string;
-source?: string;
-result?: { key: { id: string } };
-error?: string;
-hint?: string;
-note?: string;
-}
-export interface BexxViewOnceEngine {
-read(
-quotedMessage: any,
-options?: { mode?: "auto" | "media" | "text"; sock?: BexxSocket }
-): Promise<BexxViewOnceReadResult>;
-before(msg: any, extra?: { sock?: BexxSocket }): Promise<boolean>;
-attach(): void;
-metrics(): {
-messageStore: number;
-hashStore: number;
-thumbStore: number;
-recentList: number;
-boundSockets: number;
-};
-}
-
-export interface BexxScheduler {
+ export interface BexxScheduler {
  send(jid: string, content: WAMessageContent | string, options?: { at?: number | Date }): Promise<string>;
  list(): Array<{ id: string; jid: string; at: number; status: "pending" | "running" | "completed" | "failed" | "cancelled" }>;
  get(id: string): { id: string; jid: string; at: number; status: string } | undefined;
@@ -251,7 +70,6 @@ export interface BexxScheduler {
  direction?: "in" | "out" | "both";
  namespaces?: string[];
  tags?: string[];
- redact?: boolean;
  maxEvents?: number;
 }
  export interface InspectorEventRecord {
@@ -318,30 +136,185 @@ export interface BexxScheduler {
  reset(): void;
 }
 
- // ---- Stealth Guard (sock.stealth) ----
-export declare const MODE_OFF: 0;
-export declare const MODE_ON: 1;
-export declare const MODE_WARN: 2;
-export interface BexxStealthGuard {
-  MODE_OFF: 0;
-  MODE_ON: 1;
-  MODE_WARN: 2;
-  attach(sock?: BexxSocket): BexxSocket;
-  isAttached(sock: BexxSocket): boolean;
-  setMode(chatJid: string, mode: 0 | 1 | 2): void;
-  getMode(chatJid: string): number;
-  getConfig(): Record<string, unknown>;
-  inspect(msg: any, upsertType?: string): Promise<string>;
-  stats(): {
-    seen: number;
-    handled: number;
-    groupAuthors: number;
-    pauses: number;
-    notices: number;
-    modes: number;
-    cfg: Record<string, unknown>;
-  };
-  __reset(): void;
+ export interface BexxStealthGuard {
+ MODE_OFF: 0;
+ MODE_ON: 1;
+ MODE_WARN: 2;
+ attach(sock?: BexxSocket): BexxSocket;
+ isAttached(sock: BexxSocket): boolean;
+ setMode(chatJid: string, mode: 0 | 1 | 2): void;
+ getMode(chatJid: string): number;
+ getConfig(): Record<string, unknown>;
+ inspect(msg: any, upsertType?: string): Promise<string>;
+ stats(): {
+   seen: number;
+   handled: number;
+   groupAuthors: number;
+   pauses: number;
+   notices: number;
+   modes: number;
+   cfg: Record<string, unknown>;
+ };
+ __reset(): void;
+}
+
+// ---- NEW engines from zapo-js / baileys ----
+
+ export interface BexxCallingEngine {
+ makeCall(jid: string, callType?: "audio" | "video"): Promise<{ callId: string; promise: Promise<any> }>;
+ acceptCall(callId: string, callType?: "audio" | "video"): Promise<void>;
+ rejectCall(callId: string): Promise<void>;
+ endCall(callId: string): Promise<void>;
+ getActiveCalls(): Array<{ callId: string; from: string; status: string }>;
+}
+
+ export interface BexxPresenceEngine {
+ subscribePresence(jid: string): Promise<void>;
+ unsubscribePresence(jid: string): Promise<void>;
+ setPresence(jid: string, presence: "available" | "unavailable" | "composing" | "recording" | "paused"): Promise<void>;
+ sendPresence(jid: string, presence: "available" | "unavailable" | "composing" | "recording" | "paused"): Promise<void>;
+ getPresence(jid: string): { presence: string; timestamp: number } | undefined;
+ getAllPresences(): Record<string, { presence: string; timestamp: number }>;
+ isSubscribed(jid: string): boolean;
+}
+
+ export interface BexxChatModificationEngine {
+ archiveChat(jid: string, archive?: boolean): Promise<void>;
+ pinChat(jid: string, pin?: boolean): Promise<void>;
+ muteChat(jid: string, mute?: boolean, duration?: number): Promise<void>;
+ markChatRead(jid: string, read?: boolean): Promise<void>;
+ deleteChat(jid): Promise<void>;
+ clearChat(jid): Promise<void>;
+ starMessage(key: { id: string; remoteJid?: string; fromMe?: boolean }, star?: boolean): Promise<void>;
+ getChatModification(jid: string): Promise<any>;
+}
+
+ export interface BexxStickerPackEngine {
+ createPack(name: string, author: string, stickers?: Array<{ media: Buffer; fileName?: string }>): Promise<{ id: string; name: string; author: string; stickers: Array<any> }>;
+ addSticker(packId: string, sticker: { media: Buffer; fileName?: string }): Promise<any>;
+ removeSticker(packId: string, stickerId: string): Promise<void>;
+ publishPack(packId: string): Promise<{ success: boolean; packId: string }>;
+ getPack(packId: string): any | undefined;
+ getAllPacks(): Array<{ id: string; name: string; author: string; stickers: Array<any> }>;
+ deletePack(packId: string): Promise<void>;
+}
+
+ export interface BexxPaymentEngine {
+ sendPaymentRequest(jid: string, amount: number, currency?: string, note?: string, merchantId?: string): Promise<any>;
+ sendPaymentResponse(jid: string, requestId: string, status: number, transactionId?: string): Promise<any>;
+ getPaymentRequest(requestId: string): any | undefined;
+ getAllPaymentRequests(): Array<any>;
+ handlePaymentEvent(event: { requestId: string; status: number; transactionId?: string }): void;
+}
+
+ export interface BexxWAMEngine {
+ record(metric: { type: string; [k: string]: unknown }): { id: string; timestamp: number; [k: string]: unknown };
+ recordMessageSent(jid: string, messageType: string, size?: number, duration?: number): { id: string; timestamp: number; [k: string]: unknown };
+ recordMessageReceived(jid: string, messageType: string, size?: number): { id: string; timestamp: number; [k: string]: unknown };
+ recordConnectionEvent(event: string, duration?: number, success?: boolean, error?: Error): { id: string; timestamp: number; [k: string]: unknown };
+ recordMediaUpload(mediaType: string, size?: number, duration?: number, success?: boolean): { id: string; timestamp: number; [k: string]: unknown };
+ recordMediaDownload(mediaType: string, size?: number, duration?: number, success?: boolean): { id: string; timestamp: number; [k: string]: unknown };
+ recordCallEvent(callType: string, event: string, duration?: number): { id: string; timestamp: number; [k: string]: unknown };
+ getStats(): { total: number; byType: Record<string, number>; oldest?: number; newest?: number };
+ getMetrics(filter?: { type?: string; since?: number; limit?: number }): Array<{ id: string; timestamp: number; [k: string]: unknown }>;
+ clear(): void;
+ flush(): Promise<void>;
+}
+
+ export interface BexxMediaPipelineEngine {
+ downloadMedia(message: any, options?: any): Promise<Buffer>;
+ uploadMedia(buffer: Buffer, mediaType: string, options?: any): Promise<{ mediaKey: Buffer; fileEncSha256: Buffer; fileSha256: Buffer; directPath: string; url: string; fileLength: number; mimetype: string }>;
+ clearCache(): void;
+ getCacheStats(): { entries: number; size: number; maxSize: number };
+}
+
+ export interface BexxFlatMethods {
+ // Media
+ mediaSend(jid: string, source: Buffer | Uint8Array | NodeJS.ReadableStream | string, options?: any): Promise<any>;
+ mediaSendImage(jid: string, source: Buffer | Uint8Array | NodeJS.ReadableStream | string, caption?: string, options?: any): Promise<any>;
+ mediaSendVideo(jid: string, source: Buffer | Uint8Array | NodeJS.ReadableStream | string, caption?: string, options?: any): Promise<any>;
+ mediaSendAudio(jid: string, source: Buffer | Uint8Array | NodeJS.ReadableStream | string, options?: any): Promise<any>;
+ mediaSendDocument(jid: string, source: Buffer | Uint8Array | NodeJS.ReadableStream | string, filename?: string, options?: any): Promise<any>;
+ mediaSendSticker(jid: string, source: Buffer | Uint8Array | NodeJS.ReadableStream | string, options?: any): Promise<any>;
+
+ // Audio Sticker
+ audioStickerSend(jid: string, stickerBuffer: Buffer, audioBuffer: Buffer, options?: any): Promise<any>;
+
+ // Rich Media
+ richMediaSendSticker(jid: string, source: Buffer | Uint8Array | NodeJS.ReadableStream | string, options?: any): Promise<any>;
+ richMediaSendVoice(jid: string, source: Buffer | Uint8Array | NodeJS.ReadableStream | string, options?: any): Promise<any>;
+ richMediaSendContact(jid: string, contacts: Array<{ name: string; phone: string }>, options?: any): Promise<any>;
+ richMediaSendLocation(jid: string, location: { lat: number; lon: number; label?: string; description?: string }, options?: any): Promise<any>;
+ richMediaSendReaction(jid: string, key: { remoteJid: string; id: string; fromMe?: boolean }, reaction: string, options?: any): Promise<any>;
+ richMediaSendPoll(jid: string, poll: any, options?: any): Promise<any>;
+ richMediaSendAlbum(jid: string, items: Array<{ key: { id: string }; [k: string]: unknown }>, options?: any): Promise<any>;
+
+ // Scheduler
+ scheduleSend(jid: string, content: any, options?: { at?: number | Date }): Promise<string>;
+ scheduleSendAt(jid: string, content: any, runAt: number, options?: any): Promise<string>;
+ scheduleSendRecurring(jid: string, content: any, intervalMs: number, options?: any): Promise<void>;
+ scheduleCancel(id: string): void;
+ scheduleList(): Array<{ id: string; jid: string; at: number; status: string }>;
+
+ // Conversation Flow
+ flowStart(jid: string, flowName: string, initialData?: any): Promise<any>;
+ flowNext(jid: string, answer?: any): Promise<any>;
+ flowCancel(jid: string): Promise<void>;
+ flowGetState(jid: string): Promise<any>;
+
+ // Auto Reply
+ autoReplyAddRule(rule: any): void;
+ autoReplyRemoveRule(id: string): void;
+ autoReplyListRules(): Array<any>;
+ autoReplyClear(): void;
+
+ // Calling (VoIP)
+ callMake(jid: string, type?: "audio" | "video"): Promise<{ callId: string; promise: Promise<any> }>;
+ callAccept(callId: string, type?: "audio" | "video"): Promise<void>;
+ callReject(callId: string): Promise<void>;
+ callEnd(callId: string): Promise<void>;
+ callGetActive(): Array<{ callId: string; from: string; status: string }>;
+
+ // Presence
+ presenceSubscribe(jid: string): Promise<void>;
+ presenceUnsubscribe(jid: string): Promise<void>;
+ presenceSet(jid: string, presence: "available" | "unavailable" | "composing" | "recording" | "paused"): Promise<void>;
+ presenceGet(jid: string): { presence: string; timestamp: number } | undefined;
+
+ // Chat Modification
+ chatArchive(jid: string, archive?: boolean): Promise<void>;
+ chatPin(jid: string, pin?: boolean): Promise<void>;
+ chatMute(jid: string, mute?: boolean, duration?: number): Promise<void>;
+ chatMarkRead(jid: string, read?: boolean): Promise<void>;
+ chatDelete(jid): Promise<void>;
+ chatClear(jid): Promise<void>;
+ chatStar(key: { id: string; remoteJid?: string; fromMe?: boolean }, star?: boolean): Promise<void>;
+
+ // Sticker Pack
+ stickerPackCreate(name: string, author: string, stickers?: Array<{ media: Buffer; fileName?: string }>): Promise<{ id: string; name: string; author: string; stickers: Array<any> }>;
+ stickerPackAdd(packId: string, sticker: { media: Buffer; fileName?: string }): Promise<any>;
+ stickerPackRemove(packId: string, stickerId: string): Promise<void>;
+ stickerPackPublish(packId: string): Promise<{ success: boolean; packId: string }>;
+ stickerPackGet(packId: string): any | undefined;
+ stickerPackList(): Array<{ id: string; name: string; author: string; stickers: Array<any> }>;
+
+ // Payment
+ paymentRequest(jid: string, amount: number, currency?: string, note?: string, merchantId?: string): Promise<any>;
+ paymentResponse(jid: string, requestId: string, status: number, transactionId?: string): Promise<any>;
+ paymentGet(requestId: string): any | undefined;
+ paymentList(): Array<any>;
+
+ // WAM
+ wamRecord(metric: any): { id: string; timestamp: number; [k: string]: unknown };
+ wamGetStats(): { total: number; byType: Record<string, number>; oldest?: number; newest?: number };
+ wamGetMetrics(filter?: { type?: string; since?: number; limit?: number }): Array<{ id: string; timestamp: number; [k: string]: unknown }>;
+ wamFlush(): Promise<void>;
+
+ // Media Pipeline
+ mediaDownload(message: any, options?: any): Promise<Buffer>;
+ mediaUpload(buffer: Buffer, mediaType: string, options?: any): Promise<any>;
+ mediaCacheStats(): { entries: number; size: number; maxSize: number };
+ mediaCacheClear(): void;
 }
 
 // ---- the socket returned by makeWASocket: native surface + bexx engines ----
@@ -356,16 +329,16 @@ export interface BexxStealthGuard {
  inspector: BexxProtocolInspector;
  doctor: BexxSessionDoctor;
 rich: BexxRichEngine;
-audioSticker: BexxAudioStickerEngine;
-msg: BexxMessageBuilderEngine;
-viewOnce: BexxViewOnceEngine;
-stealth: BexxStealthGuard;
-	diagnostics: BexxDiagnosticsEngine;
-	trace: BexxTraceEngine;
-	protocol: BexxProtocolEngine;
+ audioSticker: BexxAudioStickerEngine;
+ msg: BexxMessageBuilderEngine;
+ viewOnce: BexxViewOnceEngine;
+ stealth: BexxStealthGuard;
+ diagnostics: BexxDiagnosticsEngine;
+ trace: BexxTraceEngine;
+ protocol: BexxProtocolEngine;
 /** Native spam-flow report (also sock.reportBlockList, sock.updateBlockStatus exist). */
 reportFlow(jid: string, options?: { type?: string; source?: string; subject?: string; isKnownChat?: boolean }): Promise<{ jid: string; type: string; reported: boolean; node: unknown }>
- // native surface (inherited; typed loosely on purpose)
+// native surface (inherited; typed loosely on purpose)
  ev: EventEmitter;
  ws: any;
  authState: any;
@@ -378,29 +351,32 @@ reportFlow(jid: string, options?: { type?: string; source?: string; subject?: st
  end(error?: Error): Promise<void>;
  requestPairingCode(phoneNumber: string, customPairingCode?: string): Promise<string>;
  pairingCodeRequest(phoneNumber: string, customPairingCode?: string): Promise<string>;
+// NEW engines
+ calling: BexxCallingEngine;
+ presence: BexxPresenceEngine;
+ chatModification: BexxChatModificationEngine;
+ stickerPack: BexxStickerPackEngine;
+ payment: BexxPaymentEngine;
+ wam: BexxWAMEngine;
+ mediaPipeline: BexxMediaPipelineEngine;
+// FLAT convenience methods
  [k: string]: any;
+ // flat methods: mediaSend, mediaSendImage, mediaSendVideo, etc.
+ // flat methods: scheduleSend, scheduleSendAt, etc.
+ // flat methods: flowStart, flowNext, etc.
+ // flat methods: autoReplyAddRule, autoReplyRemoveRule, etc.
+ // flat methods: callMake, callAccept, etc.
+ // flat methods: presenceSubscribe, presenceUnsubscribe, etc.
+ // flat methods: chatArchive, chatPin, etc.
+ // flat methods: stickerPackCreate, stickerPackAdd, etc.
+ // flat methods: paymentRequest, paymentResponse, etc.
+ // flat methods: wamRecord, wamGetStats, etc.
+ // flat methods: mediaDownload, mediaUpload, etc.
 }
 
- export interface BexxMakeWASocketOptions {
- auth?: any;
- logger?: any;
- printQRInTerminal?: boolean;
- media?: Record<string, unknown>;
- queue?: Record<string, unknown>;
- messages?: Record<string, unknown>;
- schedule?: Record<string, unknown>;
- stability?: Record<string, unknown>;
- inspector?: BexxInspectorOptions;
- doctor?: Record<string, unknown>;
-viewOnce?: Record<string, unknown>;
-stealth?: Record<string, unknown>;
- browser?: any;
- version?: any;
- [k: string]: unknown;
-}
+// ---- factories ----
 
- // ---- factories ----
- export function makeWASocket(options?: BexxMakeWASocketOptions): BexxSocket;
+ export function makeWASocket(options?: any): BexxSocket;
  export function makeSessionDoctor(sock: BexxSocket, options?: Record<string, unknown>): BexxSessionDoctor;
  export function makeProtocolInspector(sock: BexxSocket, options?: BexxInspectorOptions): BexxProtocolInspector;
  export function createTestHarness(options?: { latencyMs?: number; expectTimeoutMs?: number }): BexxTestHarness;
@@ -415,66 +391,65 @@ export function makeMediaEngine(sock: BexxSocket, options?: Record<string, unkno
 export function makeScheduler(sock: BexxSocket, options?: Record<string, unknown>): BexxScheduler;
 export function makeStabilityEngine(sock: BexxSocket, options?: Record<string, unknown>): BexxStabilityEngine;
 export class SessionManager {
-  constructor(makeSocket: Function, options?: Record<string, unknown>);
-  create(sessionId: string, config?: Record<string, unknown>): Promise<BexxSocket>;
-  get(sessionId: string): BexxSocket | undefined;
-  state(sessionId: string): string | undefined;
-  states(): Record<string, string>;
-  stats(): Promise<Record<string, unknown>>;
-  close(sessionId: string): Promise<void>;
-  closeAll(): Promise<void>;
-  has(sessionId: string): boolean;
-  size(): number;
+ constructor(makeSocket: Function, options?: Record<string, unknown>);
+ create(sessionId: string, config?: Record<string, unknown>): Promise<BexxSocket>;
+ get(sessionId: string): BexxSocket | undefined;
+ state(sessionId: string): string | undefined;
+ states(): Record<string, string>;
+ stats(): Promise<Record<string, unknown>>;
+ close(sessionId: string): Promise<void>;
+ closeAll(): Promise<void>;
+ has(sessionId: string): boolean;
+ size(): number;
 }
  export function makeVoipClient(sock: BexxSocket, config?: Record<string, unknown>): Promise<any>;
  export function makeBexxVoIP(sock: BexxSocket, config?: Record<string, unknown>): Promise<any>;
  export function useRoseDBAuthState(options?: {
-  sessionId?: string;
-  ownerId?: string;
-  file?: string;
-  encryptionKey?: string | Buffer;
-  lockFilePath?: string;
-  maxPreKeys?: number;
-  autoPrune?: boolean;
-  autoCompact?: boolean;
-  compactThresholdBytes?: number;
-  checkpointIntervalOps?: number;
-}): Promise<{
-  state: {
-    creds: Record<string, unknown>;
-    keys: {
-      get(type: string, id: string): Promise<unknown | null>;
-      set(item: Record<string, unknown>): Promise<void>;
-      delete(type: string, id: string): Promise<void>;
-    };
-  };
-  saveCreds: () => Promise<void>;
-  security: {
-    close(): Promise<void>;
-    stats(): Promise<{
-      totalKeys: number;
-      preKeys: number;
-      sessions: number;
-      senderKeys: number;
-      appStateSyncKeys: number;
-      fileBytes: number;
-      locked: boolean;
-      lockPath: string;
-    }>;
-    fingerprint(): string;
-    backup(file?: string): Promise<string>;
-    restore(file: string): Promise<{ restored: boolean }>;
-    rotateKey(newKey: string | Buffer): Promise<{ rotated: boolean }>;
-    prune(maxPreKeys?: number): Promise<{ prunedPreKeys: number; remainingPreKeys: number }>;
-    compact(): Promise<{ compacted: boolean; oldSizeBytes: number; newSizeBytes: number }>;
-    checkpoint(): Promise<void>;
-    getLockStatus(): { locked: boolean; lockPath: string };
-  };
+ sessionId?: string;
+ ownerId?: string;
+ file?: string;
+ encryptionKey?: string | Buffer;
+ maxPreKeys?: number;
+ autoPrune?: boolean;
+ autoCompact?: boolean;
+ compactThresholdBytes?: number;
+ checkpointIntervalOps?: number;
+ }): Promise<{
+ state: {
+   creds: Record<string, unknown>;
+   keys: {
+     get(type: string, id: string): Promise<unknown | null>;
+     set(item: Record<string, unknown>): Promise<void>;
+     delete(type: string, id: string): Promise<void>;
+   };
+ };
+ saveCreds: () => Promise<void>;
+ security: {
+   close(): Promise<void>;
+   stats(): Promise<{
+     totalKeys: number;
+     preKeys: number;
+     sessions: number;
+     senderKeys: number;
+     appStateSyncKeys: number;
+     fileBytes: number;
+     locked: boolean;
+     lockPath: string;
+   }>;
+   fingerprint(): string;
+   backup(file?: string): Promise<string>;
+   restore(file: string): Promise<{ restored: boolean }>;
+   rotateKey(newKey: string | Buffer): Promise<{ rotated: boolean }>;
+   prune(maxPreKeys?: number): Promise<{ prunedPreKeys: number; remainingPreKeys: number }>;
+   compact(): Promise<{ compacted: boolean; oldSizeBytes: number; newSizeBytes: number }>;
+   checkpoint(): Promise<void>;
+   getLockStatus(): { locked: boolean; lockPath: string };
+ };
 }>;
-export function createCompactSessionStore(options?: Parameters<typeof useRoseDBAuthState>[0]): ReturnType<typeof useRoseDBAuthState>;
+ export function createCompactSessionStore(options?: Parameters<typeof useRoseDBAuthState>[0]): ReturnType<typeof useRoseDBAuthState>;
 export function useMultiFileAuthState(folder: string): Promise<{ state: any; saveCreds: () => void }>;
 
- // Competitor port exports
+// Competitor port exports
  export function createReportingInfoStore(): Record<string, unknown>;
  export function makeSpamReportSocket(sock: BexxSocket, config?: Record<string, unknown>): BexxSocket;
  export function makeUsernameSocket(config: Record<string, unknown>): BexxSocket;
@@ -522,6 +497,6 @@ export function useMultiFileAuthState(folder: string): Promise<{ state: any; sav
  export const MOBILE_USERAGENT: string;
  export const GRAPHQL_ENDPOINT: string;
 
- // The default export of bexx is the module namespace itself (CJS).
+// The default export of bexx is the module namespace itself (CJS).
  export default { makeWASocket, useMultiFileAuthState, makeVoipClient, makeBexxVoIP };
 }

@@ -17,7 +17,7 @@ assert.strictEqual(pairing428.name, "PairingCodeConnectionError");
 assert.strictEqual(pairing428.statusCode, 428);
 assert.match(pairing428.message, /connection.update/);
 const bexx = require("../lib/index.js");
-const { makeMessageQueue, makeMessageCache, makeScheduler, SessionManager } = require("../lib/cjs/Engine/index.js");
+const { makeMessageQueue, makeMessageCache, makeSchedulerEngine, SessionManager } = require("../lib/cjs/Engine/index.js");
 const { SessionManager: BM } = require("../lib/cjs/Engine/manager.js");
 
 // ---- fake socket: emits connection.update, records sendMessage calls
@@ -79,15 +79,15 @@ const makeFakeSock = (online = true) => {
   const file = path.join(os.tmpdir(), "bexx-sched-" + process.pid + ".json");
   try { fs.unlinkSync(file); } catch {}
   const sock = makeFakeSock(true);
-  const s1 = makeScheduler(sock, { file, tickMs: 10 });
-  s1.add("a@s.whatsapp.net", { text: "remind" }, { dueAt: Date.now() + 30, id: "job1" });
-  assert.strictEqual(s1.size, 1);
+  const s1 = makeSchedulerEngine(sock, { file, tickMs: 10 });
+  s1.schedule("a@s.whatsapp.net", { text: "remind" }, { runAt: Date.now() + 30, id: "job1" });
+  assert.strictEqual(s1.jobs.size, 1);
   assert.ok(fs.existsSync(file), "job persisted to file");
   // simulate restart: new scheduler reads the file, job survives
-  const s2 = makeScheduler(makeFakeSock(true), { file, tickMs: 10 });
-  assert.strictEqual(s2.size, 1, "job survived process restart");
+  const s2 = makeSchedulerEngine(makeFakeSock(true), { file, tickMs: 10 });
+  assert.strictEqual(s2.jobs.size, 1, "job survived process restart");
   s2.cancel("job1");
-  assert.strictEqual(s2.size, 0);
+  assert.strictEqual(s2.jobs.size, 0);
   fs.unlinkSync(file);
   console.log("✓ scheduler");
  }
