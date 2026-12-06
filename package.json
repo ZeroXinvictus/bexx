@@ -1,6 +1,6 @@
 {
   "name": "bexx",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "WhatsApp Web API for Node.js with CommonJS support, WAProto access, VoIP calling, SQLite store, multi-session coordinators, fake server for testing, and advanced engines (presence, chat modification, sticker packs, payments, WAM metrics, media pipeline).",
   "keywords": [
     "whatsapp",
@@ -116,7 +116,7 @@
     "@roamhq/wrtc": "^0.10.0"
   },
   "scripts": {
-    "test": "node test/engines.test.js && node scripts/audit-exports.js",
+    "test": "node test/engines.test.js && node test/handshake.test.js && node scripts/audit-exports.js",
     "audit:exports": "node scripts/audit-exports.js"
   },
   "module": "./esm/index.js",
