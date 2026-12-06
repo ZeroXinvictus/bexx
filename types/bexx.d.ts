@@ -376,7 +376,8 @@ reportFlow(jid: string, options?: { type?: string; source?: string; subject?: st
  generateMessageTag(): string;
  logout(): Promise<void>;
  end(error?: Error): Promise<void>;
- requestPairingCode(): Promise<string>;
+ requestPairingCode(phoneNumber: string, customPairingCode?: string): Promise<string>;
+ pairingCodeRequest(phoneNumber: string, customPairingCode?: string): Promise<string>;
  [k: string]: any;
 }
 
@@ -486,7 +487,6 @@ export function useMultiFileAuthState(folder: string): Promise<{ state: any; sav
  }
  export function shouldSendCsToken(jid: string): boolean;
  export function generateCsToken(args: { jid: string; nctSalt?: string; getLIDForPN: (jid: string) => Promise<string> }): Promise<string | undefined>;
- export function decodeConsumerApplication(buffer: Buffer | Uint8Array): Record<string, unknown>;
  export function captureEventStream(ev: import("node:events").EventEmitter, filename: string): { stop(): void };
  export function tokenizeCode(code: string, language?: string): Array<{ highlightType: number; codeContent: string }>;
  export function toUnified(submessages: Array<Record<string, unknown>>, uuid?: string): Record<string, unknown>;

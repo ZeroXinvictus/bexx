@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased — audit against the official Baileys v7 reference
+
+Removed (verified non-functional against the bundled WAProto):
+
+- `decodeConsumerApplication` / `consumerApplicationToMessage` — `proto.ConsumerApplication`
+  does not exist in WAProto, so every call threw a `TypeError`.
+- `sendScheduledMessage` / `makeScheduledSend` — built a `scheduledCallCreationMessage` with
+  fields that do not exist on the proto (`scheduledTime`, `scheduledDurationSeconds`, `message`,
+  `revealKeyId`), so the wrapped message was silently dropped. Use `sock.schedule` instead.
+- `BOT_RENDERING_CONFIG_METADATA` references (3 places) — the constant was never defined.
+
+Fixed:
+
+- `replyStatus` / `makeStatusReply` — used non-existent `statusQuotedMessage` fields; now sends a
+  normal text reply with `quoted: statusMsg` to the status author. Signature changed to
+  `replyStatus(sock, statusMsg, text, opts)`.
+- `MessageBuilder` — `BotCapabilityType` was imported from the wrong module, so
+  `AIRich#send` would throw on `PROGRESS_INDICATOR`.
+
 ## 0.7.0 — competitor feature ports + ESM dual package + OOP builders
 
 - **ESM dual package** — `esm/index.js` + `esm/package.json` (`"type": "module"`).

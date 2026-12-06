@@ -512,7 +512,6 @@ Engines are attached to the socket object and manage cross-cutting concerns.
 | Export | Description |
 |---|---|
 | `shouldSendCsToken(jid)` / `generateCsToken(args)` | Conditional per-recipient HMAC-SHA256 send token |
-| `decodeConsumerApplication(buffer)` | Decode newsletter / channel content proto |
 | `captureEventStream(ev, filename)` / `readAndEmitEventStream(filename)` | Record & replay WA event stream |
 | `tokenizeCode(code, lang)` / `toUnified(tokens)` | Code highlight tokenizer + unified response builder |
 | `makeHumanizer(sock, config)` | Anti-detection typing delay with jitter + presence update |

@@ -1,19 +1,10 @@
-// bexx ESM entry point — re-exports from the CJS build.
-// Node ESM can import CJS via default interop; named exports are
-// available when the CJS module uses static exports (which bexx does).
-//
-// This file is the "import" target in the package.json exports map.
-
 import bexx from '../lib/index.js';
-
-// Re-export everything as named exports
 export const {
 	makeWASocket,
 	useMultiFileAuthState,
 	DEFAULT_CONNECTION_CONFIG,
 	DisconnectReason,
 	proto,
-	// Utils
 	generateMessageID,
 	generateMessageIDV2,
 	areJidsSameUser,
@@ -23,25 +14,21 @@ export const {
 	extractMessageContent,
 	generateWAMessageFromContent,
 	prepareWAMessageMedia,
-	// WABinary
 	encodeBinaryNode,
 	decodeBinaryNode,
 	binaryNodeToString,
-	// Bot signature
 	verifyBotSignature,
 	constructSignaturePayload,
 	isParsableCertificateChain,
 	loadBotSignatureRoot,
 	BOT_SIGNATURE_VERSION,
 	BOT_SIGNATURE_USE_CASE_WA_BOT_MSG,
-	// Native flow
 	NATIVE_FLOW_NAMES,
 	WEB_SUPPORTED_INTERACTIVE_FLOWS,
 	NATIVE_FLOW_BUTTON_LIMIT,
 	getNativeFlowNameByButtonName,
 	isWebSupportedButtonName,
 	checkNativeFlowButtons,
-	// MetaAI enums
 	MapQueryStatus,
 	MapItemMarkerType,
 	PlaceDetailsItemType,
@@ -81,7 +68,6 @@ export const {
 	InformTreatmentRenderingType,
 	UnifiedResponseSectionType,
 	UnifiedResponseMessageGroupKind,
-	// bexx engines
 	makeProtocolEngine,
 	makeTraceEngine,
 	makeDiagnosticsEngine,
@@ -99,12 +85,9 @@ export const {
 	makeViewOnceEngine,
 	makeStealthGuard,
 	makeStabilityEngine,
-	// Session store
 	useRoseDBAuthState,
 	createCompactSessionStore,
-	// Multi-session
 	SessionManager,
-	// Competitor ports
 	createReportingInfoStore,
 	makeSpamReportSocket,
 	makeUsernameSocket,
@@ -113,7 +96,6 @@ export const {
 	hydra,
 	shouldSendCsToken,
 	generateCsToken,
-	decodeConsumerApplication,
 	captureEventStream,
 	tokenizeCode,
 	toUnified,
@@ -138,5 +120,4 @@ export const {
 	SPAM_FLOWS,
 	REPORT_REASON_CODES
 } = bexx;
-
 export default bexx;
